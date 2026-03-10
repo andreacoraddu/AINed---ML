@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Splitting Strategy — Vessel Speed Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Outfit:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0a0d12;--surface:#111620;--surface2:#171e2c;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+  --text:#e2e8f0;--text2:#7a8fa6;--text3:#4a5a6a;
+  --violet:#8b5cf6;--violet2:rgba(139,92,246,0.12);--violet3:rgba(139,92,246,0.05);
+  --amber:#f59e0b;--amber2:rgba(245,158,11,0.12);
+  --green:#10b981;--green2:rgba(16,185,129,0.12);
+  --rose:#f43f5e;--rose2:rgba(244,63,94,0.10);
+  --cyan:#00d4ff;--cyan2:rgba(0,212,255,0.10);
+  --orange:#fb923c;--orange2:rgba(251,146,60,0.12);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;font-size:13px;line-height:1.6;min-height:100vh;}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 24px;}
+
+.hdr{display:grid;grid-template-columns:1fr auto;align-items:end;gap:20px;border-bottom:1px solid var(--border2);padding-bottom:20px;margin-bottom:28px;position:relative;}
+.hdr::before{content:'';position:absolute;bottom:0;left:0;width:80px;height:2px;background:linear-gradient(90deg,var(--violet),transparent);}
+.hdr-tag{font-family:'DM Mono',monospace;font-size:10px;color:var(--violet);letter-spacing:0.2em;text-transform:uppercase;margin-bottom:6px;}
+.hdr-title{font-size:26px;font-weight:900;letter-spacing:-0.03em;line-height:1.1;}
+.hdr-title em{color:var(--violet);font-style:normal;}
+.hdr-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);letter-spacing:0.08em;margin-top:6px;}
+.hdr-badge{font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);text-align:right;}
+.hdr-badge strong{color:var(--violet);font-size:22px;font-family:'Outfit',sans-serif;font-weight:900;display:block;}
+
+.tabs{display:flex;gap:4px;margin-bottom:24px;background:var(--surface);border-radius:10px;padding:4px;border:1px solid var(--border);flex-wrap:wrap;}
+.tab{font-family:'DM Mono',monospace;font-size:10px;font-weight:500;letter-spacing:0.06em;text-transform:uppercase;padding:8px 14px;border:none;background:none;cursor:pointer;color:var(--text3);border-radius:7px;transition:all 0.18s;white-space:nowrap;}
+.tab:hover{color:var(--text2);background:var(--surface2);}
+.tab.active{color:var(--bg);background:var(--violet);}
+
+.page{display:none;}
+.page.active{display:block;animation:fadeIn 0.2s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+.slbl{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.18em;color:var(--text3);display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+.slbl::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* DATASET BAR */
+.ds-bar{display:flex;height:52px;border-radius:8px;overflow:hidden;border:1px solid var(--border2);margin-bottom:6px;}
+.ds-seg{display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'DM Mono',monospace;}
+.ds-seg .dp{font-size:16px;font-weight:900;line-height:1;color:white;}
+.ds-seg .dl{font-size:8px;letter-spacing:0.1em;text-transform:uppercase;opacity:0.8;color:white;margin-top:2px;}
+.ds-seg .dn{font-size:8px;color:rgba(255,255,255,0.5);}
+.seg-train{background:linear-gradient(135deg,#6d28d9,#8b5cf6);flex:70;}
+.seg-val{background:linear-gradient(135deg,#d97706,#f59e0b);flex:15;}
+.seg-test{background:linear-gradient(135deg,#be123c,#f43f5e);flex:15;}
+.ds-labels{display:flex;font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);}
+.ds-labels .l1{flex:70}.ds-labels .l2{flex:15;text-align:center}.ds-labels .l3{flex:15;text-align:right}
+
+/* STATS */
+.stat-row{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;}
+.stat{flex:1;min-width:110px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;border-top:2px solid var(--c,var(--violet));}
+.st-val{font-size:22px;font-weight:900;color:var(--c,var(--violet));margin-bottom:2px;}
+.st-key{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.08em;}
+
+/* CARDS */
+.card-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;}
+.card-badge{font-family:'DM Mono',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:3px 10px;border-radius:4px;display:inline-block;margin-bottom:10px;border:1px solid;}
+.cb-bad{color:var(--rose);border-color:rgba(244,63,94,0.4);background:var(--rose2);}
+.cb-good{color:var(--green);border-color:rgba(16,185,129,0.4);background:var(--green2);}
+.card-title{font-size:14px;font-weight:800;margin-bottom:8px;}
+.card-body{font-size:12px;color:#94a3b8;line-height:1.7;}
+.card-body strong{color:var(--text);}
+
+.tbar{display:flex;height:26px;border-radius:4px;overflow:hidden;border:1px solid var(--border);margin:10px 0 4px;}
+.ts{display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:9px;font-weight:700;color:white;}
+
+.note{display:flex;gap:10px;padding:12px 14px;border-radius:8px;font-size:12px;color:#94a3b8;line-height:1.6;border:1px solid;margin-top:10px;}
+.note.warn{border-color:rgba(244,63,94,0.3);background:rgba(244,63,94,0.05);}
+.note.info{border-color:rgba(0,212,255,0.2);background:rgba(0,212,255,0.04);}
+.note.good{border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.05);}
+.note.violet{border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.05);}
+.note-icon{font-size:16px;flex-shrink:0;margin-top:1px;}
+.note strong{color:var(--text);}
+
+/* FORMULAS */
+.formula-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+.formula-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;}
+.fb-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;}
+.code-blk{font-family:'DM Mono',monospace;font-size:11px;background:#080b10;border:1px solid var(--border);border-radius:8px;padding:14px 16px;line-height:2;color:var(--text2);margin-bottom:10px;}
+.kw{color:var(--violet);}.val{color:var(--amber);}.res{color:var(--green);font-weight:600;}.dim{color:var(--text3);font-size:9px;}
+.fb-note{font-size:11px;color:#94a3b8;line-height:1.6;}
+.fb-note strong{color:var(--text);}
+
+/* KFOLD */
+.kf-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.kf-lbl{font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);width:52px;flex-shrink:0;text-align:right;}
+.kf-bar{display:flex;flex:1;height:34px;border-radius:6px;overflow:hidden;border:1px solid var(--border);}
+.kf-seg{display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:9px;font-weight:700;}
+.kf-tr{background:linear-gradient(135deg,#6d28d9,#7c3aed);color:white;}
+.kf-vl{background:linear-gradient(135deg,#d97706,#f59e0b);color:white;}
+.kf-ts{background:rgba(244,63,94,0.1);color:var(--rose);border-left:1px solid rgba(244,63,94,0.2);font-size:8px;}
+.kf-info{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);width:100px;flex-shrink:0;}
+.kf-final{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--border2);}
+.kf-final-bar{display:flex;flex:1;height:38px;border-radius:6px;overflow:hidden;border:2px solid var(--green);}
+
+/* STEPS */
+.steps{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+.step{display:flex;gap:0;border-radius:10px;overflow:hidden;border:1px solid var(--border);background:var(--surface);}
+.step-num{width:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;color:white;}
+.s1n{background:linear-gradient(135deg,#be123c,#f43f5e);}
+.s2n{background:linear-gradient(135deg,#6d28d9,#8b5cf6);}
+.s3n{background:linear-gradient(135deg,#065f46,#10b981);}
+.s4n{background:linear-gradient(135deg,#92400e,#f59e0b);}
+.step-body{padding:14px 18px;flex:1;}
+.step-title{font-size:13px;font-weight:800;margin-bottom:4px;}
+.step-text{font-size:12px;color:#94a3b8;line-height:1.65;}
+.step-text strong{color:var(--text);}
+.step-data{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);margin-top:6px;}
+
+/* VIZ BOX */
+.viz-box{background:#080b10;border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:20px;}
+.viz-title{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:14px;}
+
+/* TABLE */
+.ctable{width:100%;border-collapse:collapse;}
+.ctable th{font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text3);padding:10px 12px;border-bottom:1px solid var(--border2);text-align:left;background:var(--surface2);}
+.ctable td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:12px;color:#94a3b8;vertical-align:middle;}
+.ctable tr:last-child td{border-bottom:none;}
+.ctable tr.rec{background:rgba(139,92,246,0.05);}
+.ctable tr.rec td{color:var(--text);}
+.mono{font-family:'DM Mono',monospace;font-size:10px;}
+.badge{font-family:'DM Mono',monospace;font-size:9px;padding:2px 8px;border-radius:4px;display:inline-block;border:1px solid;white-space:nowrap;}
+.badge.g{color:var(--green);border-color:rgba(16,185,129,0.3);background:var(--green2);}
+.badge.a{color:var(--amber);border-color:rgba(245,158,11,0.3);background:var(--amber2);}
+.badge.v{color:var(--violet);border-color:rgba(139,92,246,0.3);background:var(--violet2);}
+
+/* FUTURE */
+.future-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+.fc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;border-left:3px solid;}
+.fc.bl{border-left-color:var(--violet);}
+.fc.voy{border-left-color:var(--amber);}
+.fc-title{font-size:13px;font-weight:800;margin-bottom:10px;}
+.fc.bl .fc-title{color:var(--violet);}
+.fc.voy .fc-title{color:var(--amber);}
+.fc-body{font-size:12px;color:#94a3b8;line-height:1.7;}
+.fc-body strong{color:var(--text);}
+.bd-row{display:flex;gap:3px;margin-bottom:4px;align-items:center;}
+.bd-lbl{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);width:44px;text-align:right;flex-shrink:0;}
+.bd-s{flex:1;height:18px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;font-weight:700;}
+.bd-t{background:rgba(109,40,217,0.2);color:var(--violet);border:1px solid rgba(139,92,246,0.25);}
+.bd-v{background:var(--amber2);color:var(--amber);border:1px solid rgba(245,158,11,0.3);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="hdr">
+  <div>
+    <div class="hdr-tag">§ 2.5 · Maritime AI InnovationLab · Track 2</div>
+    <div class="hdr-title">Data Splitting <em>Strategy</em></div>
+    <div class="hdr-sub">N = 86,366 · Random 70/15/15 · k=5 Hybrid Protocol · seed = 42</div>
+  </div>
+  <div class="hdr-badge"><strong>5-fold</strong> hybrid protocol<br>+ locked test set</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="show('overview')">Overview</button>
+  <button class="tab" onclick="show('random')">Random vs Temporal</button>
+  <button class="tab" onclick="show('adequacy')">Statistical Adequacy</button>
+  <button class="tab" onclick="show('kfold')">k-Fold CV</button>
+  <button class="tab" onclick="show('hybrid')">Hybrid Protocol</button>
+  <button class="tab" onclick="show('future')">Future Directions</button>
+</div>
+
+<!-- OVERVIEW -->
+<div class="page active" id="page-overview">
+  <div class="slbl">Dataset partitioning — 86,366 records after target filter</div>
+  <div style="margin-bottom:24px">
+    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);margin-bottom:6px;display:flex;justify-content:space-between"><span>N = 86,925 raw → 86,366 after target filter (−559, 0.64%)</span><span>Δt ≈ 15 min · seed = 42</span></div>
+    <div class="ds-bar">
+      <div class="ds-seg seg-train"><span class="dp">70%</span><span class="dl">Train</span><span class="dn">60,456</span></div>
+      <div class="ds-seg seg-val"><span class="dp">15%</span><span class="dl">Val</span><span class="dn">12,955</span></div>
+      <div class="ds-seg seg-test"><span class="dp">15%</span><span class="dl">Test</span><span class="dn">12,955</span></div>
+    </div>
+    <div class="ds-labels"><div class="l1">60,456 records · training</div><div class="l2">12,955</div><div class="l3">12,955 · locked test</div></div>
+  </div>
+  <div class="stat-row">
+    <div class="stat" style="--c:var(--violet)"><div class="st-val">60,456</div><div class="st-key">Training records</div></div>
+    <div class="stat" style="--c:var(--amber)"><div class="st-val">12,955</div><div class="st-key">Validation records</div></div>
+    <div class="stat" style="--c:var(--rose)"><div class="st-val">12,955</div><div class="st-key">Test (locked forever)</div></div>
+    <div class="stat" style="--c:var(--green)"><div class="st-val">6.1×</div><div class="st-key">Params per train sample</div></div>
+    <div class="stat" style="--c:var(--cyan)"><div class="st-val">0.004</div><div class="st-key">SE of val loss estimate</div></div>
+  </div>
+  <div class="note violet"><div class="note-icon">📐</div><div>The central question: is a single 15% validation fold of <strong>N=12,955 records statistically adequate</strong> for hyperparameter selection, or does variance in the fold estimate require k-fold cross-validation? → Navigate the tabs for the full statistical argument.</div></div>
+</div>
+
+<!-- RANDOM vs TEMPORAL -->
+<div class="page" id="page-random">
+  <div class="slbl">Rationale for random split over chronological partition</div>
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-badge cb-bad">✗ Chronological — rejected</div>
+      <div class="card-title" style="color:var(--rose)">Temporal Split Concentrates Regimes</div>
+      <div class="tbar">
+        <div class="ts" style="flex:8;background:#1d4ed8">T</div><div class="ts" style="flex:6;background:#065f46">T</div>
+        <div class="ts" style="flex:10;background:#1d4ed8">T</div><div class="ts" style="flex:9;background:#1e3a5f">T</div>
+        <div class="ts" style="flex:7;background:#065f46">T</div><div class="ts" style="flex:10;background:#1d4ed8">T</div>
+        <div class="ts" style="flex:5;background:#b45309">V</div><div class="ts" style="flex:7;background:#b45309">V</div>
+        <div class="ts" style="flex:5;background:#9f1239">E</div><div class="ts" style="flex:8;background:#9f1239">E</div>
+      </div>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--rose);margin-bottom:10px">⚠ Final 30% may be winter-only or harbour-heavy — schedule artefact</div>
+      <div class="card-body">Harbour phases, coastal transits, and open-sea passages recur with vessel <strong>schedule periodicity</strong>, not a temporal trend. A chronological cut concentrates specific regimes in evaluation — an artefact of the timetable, not genuine distribution shift.</div>
+    </div>
+    <div class="card">
+      <div class="card-badge cb-good">✓ Random — chosen (seed=42)</div>
+      <div class="card-title" style="color:var(--green)">Proportional Regime Coverage</div>
+      <div class="tbar">
+        <div class="ts" style="flex:5;background:#6d28d9">T</div><div class="ts" style="flex:2;background:#d97706">V</div>
+        <div class="ts" style="flex:4;background:#6d28d9">T</div><div class="ts" style="flex:1;background:#be123c">E</div>
+        <div class="ts" style="flex:3;background:#6d28d9">T</div><div class="ts" style="flex:2;background:#d97706">V</div>
+        <div class="ts" style="flex:5;background:#6d28d9">T</div><div class="ts" style="flex:2;background:#be123c">E</div>
+        <div class="ts" style="flex:4;background:#6d28d9">T</div><div class="ts" style="flex:2;background:#d97706">V</div>
+        <div class="ts" style="flex:4;background:#6d28d9">T</div><div class="ts" style="flex:2;background:#be123c">E</div>
+        <div class="ts" style="flex:3;background:#6d28d9">T</div>
+      </div>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--green);margin-bottom:10px">✓ All regimes proportionally distributed across all partitions</div>
+      <div class="card-body">Fixed seed (42) ensures full reproducibility. All operational regimes represented proportionally in each partition. Provides a <strong>cleaner, unconfounded signal</strong> for hyperparameter selection on the validation set.</div>
+    </div>
+  </div>
+  <div class="note info"><div class="note-icon">⚓</div><div>The random split correctly estimates <strong>in-distribution generalisation</strong>: performance on unseen records drawn from the same operational envelope. It does not simulate deployment on future voyages with potentially degraded hull condition — that requires a temporal evaluation (see Future Directions).</div></div>
+</div>
+
+<!-- ADEQUACY -->
+<div class="page" id="page-adequacy">
+  <div class="slbl">Statistical adequacy of a single hold-out fold at N=12,955</div>
+  <div class="formula-row">
+    <div class="formula-box">
+      <div class="fb-title" style="color:var(--violet)">Standard Error of Validation Loss</div>
+      <div class="code-blk">
+SE(L̄<sub>val</sub>) = <span class="kw">σ̂_L</span> / √<span class="val">N_val</span>
+
+σ̂_L  = <span class="val">0.5</span>   <span class="dim">← conservative (std loss)</span>
+N_val = <span class="val">12,955</span>
+
+SE  = 0.5 / √12,955
+    ≈ <span class="res">0.0044</span>  <span class="dim">← negligible</span>
+      </div>
+      <div class="fb-note">At N=12,955 the SE of mean validation loss is <strong>~0.004</strong> — an order of magnitude smaller than meaningful HP differences (~0.01–0.1 units).</div>
+    </div>
+    <div class="formula-box">
+      <div class="fb-title" style="color:var(--green)">Why Single Fold is Adequate Here</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
+        <div style="background:var(--green2);border:1px solid rgba(16,185,129,0.3);border-radius:6px;padding:10px 12px">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--green);font-weight:700;margin-bottom:3px">✓ LARGE N REGIME</div>
+          <div style="font-size:11px;color:#94a3b8">Single fold ≡ k-fold in the limit of large N. At ~86K records the between-fold variance of the loss estimator effectively vanishes.</div>
+        </div>
+        <div style="background:var(--violet2);border:1px solid rgba(139,92,246,0.25);border-radius:6px;padding:10px 12px">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--violet);font-weight:700;margin-bottom:3px">✓ DOMINANT NOISE SOURCE</div>
+          <div style="font-size:11px;color:#94a3b8">Training stochasticity (init, dropout, batch order) dominates fold variance at this scale — controlled by seed=42.</div>
+        </div>
+        <div style="background:rgba(0,212,255,0.06);border:1px solid rgba(0,212,255,0.15);border-radius:6px;padding:10px 12px">
+          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--cyan);font-weight:700;margin-bottom:3px">530K params · 60K samples → 6.1×</div>
+          <div style="font-size:11px;color:#94a3b8">Well-regularised regime. No data-efficiency concern justifying mandatory k-fold.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="viz-box">
+    <div class="viz-title">SE(L̄_val) vs. validation set size — our operating point</div>
+    <svg viewBox="0 0 600 155" style="width:100%;height:145px">
+      <defs><marker id="ah" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5" fill="#4a5a6a"/></marker></defs>
+      <line x1="55" y1="128" x2="570" y2="128" stroke="#4a5a6a" stroke-width="1" marker-end="url(#ah)"/>
+      <line x1="55" y1="128" x2="55"  y2="18"  stroke="#4a5a6a" stroke-width="1" marker-end="url(#ah)"/>
+      <text x="555" y="141" fill="#4a5a6a" font-size="9" font-family="DM Mono">N_val</text>
+      <text x="20"  y="17"  fill="#4a5a6a" font-size="9" font-family="DM Mono">SE</text>
+      <path d="M60,22 C85,28 110,36 145,50 185,65 230,80 280,94 340,106 400,115 460,121 510,125 550,127" fill="none" stroke="var(--violet)" stroke-width="2.5"/>
+      <line x1="55" y1="76" x2="570" y2="76" stroke="rgba(244,63,94,0.5)" stroke-width="1.2" stroke-dasharray="7,5"/>
+      <text x="57" y="72" fill="rgba(244,63,94,0.8)" font-size="9" font-family="DM Mono">HP difference threshold (~0.05)</text>
+      <circle cx="508" cy="121" r="7" fill="none" stroke="var(--green)" stroke-width="2.5"/>
+      <circle cx="508" cy="121" r="3" fill="var(--green)"/>
+      <line x1="508" y1="20" x2="508" y2="114" stroke="rgba(16,185,129,0.35)" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="460" y="18" fill="var(--green)" font-size="9" font-family="DM Mono" font-weight="700">N_val = 12,955</text>
+      <text x="460" y="30" fill="var(--green)" font-size="9" font-family="DM Mono">SE ≈ 0.004 ✓</text>
+      <text x="57" y="141" fill="#4a5a6a" font-size="8" font-family="DM Mono">100</text>
+      <text x="195" y="141" fill="#4a5a6a" font-size="8" font-family="DM Mono">3K</text>
+      <text x="367" y="141" fill="#4a5a6a" font-size="8" font-family="DM Mono">8K</text>
+      <text x="492" y="141" fill="#4a5a6a" font-size="8" font-family="DM Mono">13K</text>
+    </svg>
+  </div>
+</div>
+
+<!-- KFOLD -->
+<div class="page" id="page-kfold">
+  <div class="slbl">k=5 fold structure on the 85% development pool</div>
+  <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px">k=5 folds — N_dev = 73,411 records (test set permanently excluded)</div>
+  <div class="kf-row"><div class="kf-lbl">Fold 1</div><div class="kf-bar"><div class="kf-seg kf-vl" style="flex:20">VAL</div><div class="kf-seg kf-tr" style="flex:80">TRAIN</div><div class="kf-seg kf-ts" style="flex:18">TEST↔locked</div></div><div class="kf-info">~58,729 train<br>~14,682 val</div></div>
+  <div class="kf-row"><div class="kf-lbl">Fold 2</div><div class="kf-bar"><div class="kf-seg kf-tr" style="flex:20">TR</div><div class="kf-seg kf-vl" style="flex:20">VAL</div><div class="kf-seg kf-tr" style="flex:60">TRAIN</div><div class="kf-seg kf-ts" style="flex:18">TEST↔locked</div></div><div class="kf-info">~58,729 train<br>~14,682 val</div></div>
+  <div class="kf-row"><div class="kf-lbl">Fold 3</div><div class="kf-bar"><div class="kf-seg kf-tr" style="flex:40">TRAIN</div><div class="kf-seg kf-vl" style="flex:20">VAL</div><div class="kf-seg kf-tr" style="flex:40">TRAIN</div><div class="kf-seg kf-ts" style="flex:18">TEST↔locked</div></div><div class="kf-info">~58,729 train<br>~14,682 val</div></div>
+  <div class="kf-row"><div class="kf-lbl">Fold 4</div><div class="kf-bar"><div class="kf-seg kf-tr" style="flex:60">TRAIN</div><div class="kf-seg kf-vl" style="flex:20">VAL</div><div class="kf-seg kf-tr" style="flex:20">TR</div><div class="kf-seg kf-ts" style="flex:18">TEST↔locked</div></div><div class="kf-info">~58,729 train<br>~14,682 val</div></div>
+  <div class="kf-row"><div class="kf-lbl">Fold 5</div><div class="kf-bar"><div class="kf-seg kf-tr" style="flex:80">TRAIN</div><div class="kf-seg kf-vl" style="flex:20">VAL</div><div class="kf-seg kf-ts" style="flex:18">TEST↔locked</div></div><div class="kf-info">~58,729 train<br>~14,682 val</div></div>
+  <div class="kf-final">
+    <div class="kf-lbl" style="color:var(--green);font-weight:700">Final</div>
+    <div class="kf-final-bar">
+      <div class="kf-seg kf-tr" style="flex:85;background:linear-gradient(135deg,#065f46,#10b981)">RETRAIN ON FULL 85% — 73,411 records — best HP from CV</div>
+      <div class="kf-seg kf-ts" style="flex:15">TEST</div>
+    </div>
+    <div class="kf-info" style="color:var(--green)">Best config<br>→ retrain → report</div>
+  </div>
+
+  <div style="margin-top:16px"></div>
+  <div class="formula-row">
+    <div class="formula-box">
+      <div class="fb-title" style="color:var(--violet)">k-Fold Loss Estimate</div>
+      <div class="code-blk">L̄_CV = <span class="kw">(1/k)</span> Σᵢ L_val^(i)
+
+SE(L̄_CV) = <span class="val">s_k</span> / √k
+
+k=<span class="val">5</span> → SE reduced by <span class="res">1/√5 ≈ 0.45×</span></div>
+      <div class="fb-note">Between-fold std dev <strong>s_k</strong> also directly measures sensitivity to regime coverage — a large s_k signals the model needs more regularisation.</div>
+    </div>
+    <div class="formula-box">
+      <div class="fb-title" style="color:var(--amber)">One-Standard-Error Rule</div>
+      <div class="code-blk">Select simplest config s.t.:
+
+L̄_CV ≤ <span class="kw">L̄*</span> + <span class="val">SE(L̄*)</span>
+
+<span class="dim">L̄* = minimum CV loss</span>
+→ <span class="res">prefers simpler models</span></div>
+      <div class="fb-note">From Hastie et al. (2009). Avoids overfitting HP selection to the specific fold realisation.</div>
+    </div>
+  </div>
+
+  <div class="viz-box">
+    <div class="viz-title">One-standard-error rule — visual</div>
+    <svg viewBox="0 0 580 145" style="width:100%;height:135px">
+      <defs><marker id="ah2" markerWidth="5" markerHeight="5" refX="5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5" fill="#4a5a6a"/></marker></defs>
+      <line x1="50" y1="120" x2="565" y2="120" stroke="#4a5a6a" stroke-width="1" marker-end="url(#ah2)"/>
+      <line x1="50" y1="120" x2="50"  y2="22"  stroke="#4a5a6a" stroke-width="1" marker-end="url(#ah2)"/>
+      <text x="558" y="132" fill="#4a5a6a" font-size="9" font-family="DM Mono">complexity →</text>
+      <text x="10"  y="20"  fill="#4a5a6a" font-size="9" font-family="DM Mono">L_CV</text>
+      <path d="M70,92 C95,78 120,62 148,50 168,43 188,42 208,45 235,52 265,62 305,76 355,92 415,108 480,118 540,123" fill="none" stroke="var(--violet)" stroke-width="2.5"/>
+      <circle cx="188" cy="42" r="5" fill="var(--violet)"/>
+      <line x1="188" y1="42" x2="188" y2="120" stroke="rgba(139,92,246,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="180" y="133" fill="var(--violet)" font-size="8" font-family="DM Mono">L*_min</text>
+      <line x1="188" y1="33" x2="188" y2="51" stroke="var(--violet)" stroke-width="1.5"/>
+      <line x1="183" y1="33" x2="193" y2="33" stroke="var(--violet)" stroke-width="1.5"/>
+      <line x1="183" y1="51" x2="193" y2="51" stroke="var(--violet)" stroke-width="1.5"/>
+      <text x="197" y="40" fill="var(--violet)" font-size="8" font-family="DM Mono">±SE</text>
+      <line x1="50" y1="54" x2="565" y2="54" stroke="rgba(245,158,11,0.6)" stroke-width="1.5" stroke-dasharray="7,5"/>
+      <text x="52" y="50" fill="rgba(245,158,11,0.8)" font-size="9" font-family="DM Mono">L*_min + SE(L*) ← 1SE threshold</text>
+      <circle cx="158" cy="47" r="8" fill="none" stroke="var(--green)" stroke-width="2.5"/>
+      <circle cx="158" cy="47" r="3" fill="var(--green)"/>
+      <text x="100" y="35" fill="var(--green)" font-size="9" font-family="DM Mono" font-weight="700">← select this (simpler, within 1SE)</text>
+    </svg>
+  </div>
+</div>
+
+<!-- HYBRID -->
+<div class="page" id="page-hybrid">
+  <div class="slbl">Recommended four-step hybrid protocol</div>
+  <div class="steps">
+    <div class="step"><div class="step-num s1n">1</div><div class="step-body"><div class="step-title" style="color:var(--rose)">Lock the Test Set — Never Touch It</div><div class="step-text">Reserve 15% (12,955 records) permanently. <strong>Never used for training, validation, or HP selection.</strong> Its sole purpose is final performance reporting after all modelling decisions are complete. Any use before this point invalidates the reported metrics.</div><div class="step-data">12,955 records · 15% · GPS speed target observed in all · seed=42</div></div></div>
+    <div class="step"><div class="step-num s2n">2</div><div class="step-body"><div class="step-title" style="color:var(--violet)">k=5 Fold CV on the 85% Development Pool</div><div class="step-text">Apply 5-fold cross-validation on 73,411 records for hyperparameter selection. Rank configurations by <strong>mean CV loss L̄_CV</strong> with one-standard-error rule. Between-fold std dev s_k provides empirical measure of sensitivity to regime coverage.</div><div class="step-data">73,411 records · 5 folds · ~58,729 train / ~14,682 val per fold · ~5× epoch overhead</div></div></div>
+    <div class="step"><div class="step-num s3n">3</div><div class="step-body"><div class="step-title" style="color:var(--green)">Retrain Best Config on Full 85%</div><div class="step-text">Using selected hyperparameters, retrain on all 73,411 development records. Set epoch count to the <strong>mean of the k best-checkpoint epochs k*</strong> observed across folds — no early stopping on the full retrain. Uses all available data, avoids overfitting epoch count to a single fold.</div><div class="step-data">73,411 records · best HP from step 2 · epochs = mean(k*₁…k*₅) · seed=42</div></div></div>
+    <div class="step"><div class="step-num s4n">4</div><div class="step-body"><div class="step-title" style="color:var(--amber)">Evaluate Once on Test Set → Report</div><div class="step-text">Apply the step-3 model to the locked test set <strong>exactly once</strong>. Report MAE, RMSE, R², MAPE. Do not re-run with different seeds — that constitutes implicit HP tuning on the test set and invalidates the reported numbers.</div><div class="step-data">12,955 records · one evaluation · MAE / RMSE / R² / MAPE → Section 5</div></div></div>
+  </div>
+  <table class="ctable" style="background:var(--surface);border-radius:10px;overflow:hidden;border:1px solid var(--border)">
+    <tr><th>Protocol</th><th>Train size</th><th>HP selection</th><th>Val variance</th><th>Verdict</th></tr>
+    <tr><td class="mono">Single 70/15/15</td><td class="mono">60,456</td><td>Single point estimate</td><td><span class="badge a">Higher</span></td><td>Acceptable at this N</td></tr>
+    <tr><td class="mono">5-fold CV on 85%</td><td class="mono">~58,729</td><td>Mean over 5 folds + SE</td><td><span class="badge g">Lower ×1/√5</span></td><td>Preferred for HP tuning</td></tr>
+    <tr class="rec"><td class="mono"><strong>Hybrid (recommended)</strong></td><td class="mono"><strong>73,411 (final)</strong></td><td><strong>5-fold → retrain</strong></td><td><span class="badge v">Lowest · unbiased</span></td><td><strong>Use for final deliverable</strong></td></tr>
+  </table>
+</div>
+
+<!-- FUTURE -->
+<div class="page" id="page-future">
+  <div class="slbl">Future splitting strategies for condition monitoring evaluation</div>
+  <div class="note warn" style="margin-bottom:20px"><div class="note-icon">⚠️</div><div>The random split does not simulate the <strong>deployment scenario</strong> where the model is trained on one period and evaluated on a future period with different hull condition, loading, or season. For condition monitoring — detecting change over time — a temporally ordered evaluation is the correct framework.</div></div>
+  <div class="future-grid">
+    <div class="fc bl">
+      <div class="fc-title">Blocked Time-Series CV</div>
+      <div style="margin:10px 0">
+        <div class="bd-row"><div class="bd-lbl">Fold 1</div><div class="bd-s bd-v">VAL</div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div></div>
+        <div class="bd-row"><div class="bd-lbl">Fold 2</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-v">VAL</div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div></div>
+        <div class="bd-row"><div class="bd-lbl">Fold 3</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-v">VAL</div><div class="bd-s" style="background:transparent;border:none"></div><div class="bd-s" style="background:transparent;border:none"></div></div>
+        <div class="bd-row"><div class="bd-lbl">Fold 4</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-v">VAL</div><div class="bd-s" style="background:transparent;border:none"></div></div>
+        <div class="bd-row"><div class="bd-lbl">Fold 5</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-t">TR</div><div class="bd-s bd-v">VAL</div></div>
+      </div>
+      <div class="fc-body">Contiguous temporal blocks. Fold i trains on blocks 1…i−1, validates on block i. <strong>Preserves temporal ordering.</strong> Between-fold loss variance directly measures temporal non-stationarity.</div>
+    </div>
+    <div class="fc voy">
+      <div class="fc-title">Voyage-Segmented Split</div>
+      <div style="display:flex;gap:4px;margin:10px 0;flex-wrap:wrap">
+        <div style="flex:1;min-width:34px;height:38px;background:rgba(109,40,217,0.15);border:1px solid rgba(139,92,246,0.3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:var(--violet);text-align:center;line-height:1.3">V1<br>TRAIN</div>
+        <div style="flex:1;min-width:34px;height:38px;background:rgba(109,40,217,0.15);border:1px solid rgba(139,92,246,0.3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:var(--violet);text-align:center;line-height:1.3">V2<br>TRAIN</div>
+        <div style="flex:1;min-width:34px;height:38px;background:var(--amber2);border:1px solid rgba(245,158,11,0.35);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:var(--amber);text-align:center;line-height:1.3">V3<br>VAL</div>
+        <div style="flex:1;min-width:34px;height:38px;background:rgba(109,40,217,0.15);border:1px solid rgba(139,92,246,0.3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:var(--violet);text-align:center;line-height:1.3">V4<br>TRAIN</div>
+        <div style="flex:1;min-width:34px;height:38px;background:var(--rose2);border:1px solid rgba(244,63,94,0.3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:8px;color:var(--rose);text-align:center;line-height:1.3">V5<br>TEST</div>
+      </div>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--amber);margin-bottom:8px">No voyage straddles a partition boundary</div>
+      <div class="fc-body">Complete voyages assigned to train or test. <strong>No individual voyage contributes to both partitions.</strong> Eliminates within-voyage temporal correlation. Aligns evaluation with condition monitoring: model must generalise across voyages, not within them.</div>
+    </div>
+  </div>
+  <table class="ctable" style="background:var(--surface);border-radius:10px;overflow:hidden;border:1px solid var(--border)">
+    <tr><th>Strategy</th><th>Appropriate for</th><th>Detects</th><th>Status</th></tr>
+    <tr><td>Random 70/15/15</td><td>In-distribution generalisation, HP tuning</td><td>Regime coverage adequacy</td><td><span class="badge v">Current</span></td></tr>
+    <tr><td>5-fold CV hybrid</td><td>HP uncertainty quantification</td><td>HP sensitivity + regime sensitivity (s_k)</td><td><span class="badge g">Recommended</span></td></tr>
+    <tr><td>Blocked time-series CV</td><td>Deployment simulation, drift assessment</td><td>Temporal non-stationarity</td><td><span class="badge a">Future work</span></td></tr>
+    <tr><td>Voyage-segmented</td><td>Condition monitoring evaluation</td><td>Cross-voyage generalisation</td><td><span class="badge a">Future work</span></td></tr>
+  </table>
+</div>
+
+</div>
+<script>
+const tabMap={overview:'Overview',random:'Random vs Temporal',adequacy:'Statistical Adequacy',kfold:'k-Fold CV',hybrid:'Hybrid Protocol',future:'Future Directions'};
+function show(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t=>{if(t.textContent.trim()===tabMap[id])t.classList.add('active');});
+}
+</script>
+</body>
+</html>
