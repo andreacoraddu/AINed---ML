@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Training Procedure — Vessel Speed Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Spectral:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #07090d;
+  --surface:  #0d1117;
+  --panel:    #111820;
+  --border:   rgba(0,166,214,0.18);
+  --border2:  rgba(255,255,255,0.07);
+  --blue:     #00A6D6;
+  --blue2:    rgba(0,166,214,0.15);
+  --blue3:    rgba(0,166,214,0.07);
+  --green:    #2dd4a0;
+  --green2:   rgba(45,212,160,0.12);
+  --orange:   #f59e3f;
+  --orange2:  rgba(245,158,63,0.12);
+  --pink:     #d46bff;
+  --pink2:    rgba(212,107,255,0.12);
+  --red:      #ff6b6b;
+  --red2:     rgba(255,107,107,0.12);
+  --yellow:   #f0d060;
+  --yellow2:  rgba(240,208,96,0.10);
+  --text:     #c8dde8;
+  --muted:    #4a6a7e;
+  --bright:   #e8f4fa;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ═══ HEADER ═══ */
+.hdr {
+  padding: 22px 32px 18px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, rgba(0,166,214,0.05) 0%, transparent 100%);
+  display: flex; align-items: baseline; justify-content: space-between;
+}
+.hdr-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 700;
+  color: var(--blue); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.hdr-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+}
+
+/* ═══ TABS ═══ */
+.tabs {
+  display: flex; border-bottom: 1px solid var(--border2);
+  background: var(--surface); overflow-x: auto;
+}
+.tab {
+  padding: 10px 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); border: none; background: none;
+  cursor: pointer; border-bottom: 2px solid transparent;
+  white-space: nowrap; transition: all 0.15s;
+  display: flex; align-items: center; gap: 6px;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--blue); border-bottom-color: var(--blue); background: var(--blue3); }
+.tab-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+/* ═══ PAGES ═══ */
+.page { display: none; padding: 28px 32px; }
+.page.active { display: block; }
+
+/* ═══ SECTION TITLE ═══ */
+.sec-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.12em;
+  margin-bottom: 20px;
+  display: flex; align-items: center; gap: 10px;
+}
+.sec-title::after { content: ''; flex: 1; height: 1px; background: var(--border2); }
+
+/* ═══ OVERVIEW PAGE ═══ */
+.overview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.component-card {
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  padding: 18px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+.component-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  border-radius: 8px 8px 0 0;
+}
+.component-card:hover { transform: translateY(-2px); }
+.component-card.blue::before  { background: var(--blue); }
+.component-card.green::before { background: var(--green); }
+.component-card.orange::before{ background: var(--orange); }
+.component-card.pink::before  { background: var(--pink); }
+
+.component-card:hover.blue  { border-color: rgba(0,166,214,0.4); box-shadow: 0 4px 20px rgba(0,166,214,0.1); }
+.component-card:hover.green { border-color: rgba(45,212,160,0.4); box-shadow: 0 4px 20px rgba(45,212,160,0.1); }
+.component-card:hover.orange{ border-color: rgba(245,158,63,0.4); box-shadow: 0 4px 20px rgba(245,158,63,0.1); }
+.component-card:hover.pink  { border-color: rgba(212,107,255,0.4); box-shadow: 0 4px 20px rgba(212,107,255,0.1); }
+
+.cc-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 32px; font-weight: 700; opacity: 0.08;
+  position: absolute; top: 10px; right: 14px;
+  line-height: 1;
+}
+.cc-icon { font-size: 22px; margin-bottom: 8px; }
+.cc-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase; margin-bottom: 6px;
+}
+.cc-label.blue   { color: var(--blue); }
+.cc-label.green  { color: var(--green); }
+.cc-label.orange { color: var(--orange); }
+.cc-label.pink   { color: var(--pink); }
+.cc-desc { font-size: 12px; color: var(--text); line-height: 1.55; }
+.cc-val {
+  margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;
+}
+.tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; padding: 2px 7px; border-radius: 3px;
+  border: 1px solid; letter-spacing: 0.05em;
+}
+.tag.blue   { border-color: rgba(0,166,214,0.4);   color: var(--blue);   background: var(--blue3); }
+.tag.green  { border-color: rgba(45,212,160,0.4);  color: var(--green);  background: var(--green2); }
+.tag.orange { border-color: rgba(245,158,63,0.4);  color: var(--orange); background: var(--orange2); }
+.tag.pink   { border-color: rgba(212,107,255,0.4); color: var(--pink);   background: var(--pink2); }
+
+/* training loop diagram */
+.loop-diagram {
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 24px;
+  background: var(--panel);
+}
+.loop-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  margin-bottom: 20px;
+}
+.loop-steps {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px; flex-wrap: nowrap;
+}
+.loop-step {
+  flex: 1; text-align: center; min-width: 0;
+}
+.ls-box {
+  border-radius: 6px; border: 1px solid var(--border2);
+  padding: 10px 6px; background: var(--surface);
+  margin-bottom: 6px; transition: all 0.2s;
+}
+.ls-box:hover { border-color: var(--blue); background: var(--blue3); }
+.ls-icon { font-size: 18px; margin-bottom: 4px; }
+.ls-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; color: var(--blue); font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.ls-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.loop-arrow {
+  color: var(--muted); font-size: 18px; flex-shrink: 0;
+  padding-bottom: 24px;
+}
+.loop-footer {
+  display: flex; gap: 8px; margin-top: 16px; justify-content: center; flex-wrap: wrap;
+}
+
+/* ═══ LOSS PAGE ═══ */
+.loss-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+}
+.formula-box {
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-radius: 8px; padding: 18px;
+}
+.fb-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; margin-bottom: 12px;
+}
+.formula {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; color: var(--bright);
+  background: rgba(0,0,0,0.3);
+  border-radius: 5px; padding: 12px 14px;
+  margin-bottom: 12px; line-height: 1.8;
+  border-left: 2px solid var(--blue);
+}
+.formula .kw { color: var(--blue); }
+.formula .val { color: var(--orange); }
+.formula .cond { color: var(--green); }
+.formula .comment { color: var(--muted); font-style: italic; }
+
+/* loss comparison chart */
+.loss-compare {
+  margin-top: 20px;
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 20px;
+}
+.lc-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px;
+}
+.lc-svg-wrap { width: 100%; }
+svg.lc { width: 100%; height: 200px; }
+
+.props-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px; margin-top: 16px;
+}
+.prop-item {
+  background: var(--surface); border-radius: 6px;
+  padding: 12px; border: 1px solid var(--border2);
+  text-align: center;
+}
+.pi-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px; font-weight: 700; color: var(--blue);
+  margin-bottom: 4px;
+}
+.pi-label { font-size: 11px; color: var(--muted); }
+
+/* ═══ OPTIMISER PAGE ═══ */
+.opt-compare {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  margin-bottom: 20px;
+}
+.opt-card {
+  border-radius: 8px; padding: 18px;
+  border: 1px solid var(--border2); background: var(--panel);
+}
+.opt-card.bad  { border-color: rgba(255,107,107,0.25); background: var(--red2); }
+.opt-card.good { border-color: rgba(0,166,214,0.3);    background: var(--blue2); }
+.oc-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; padding: 2px 8px; border-radius: 3px;
+  display: inline-block; margin-bottom: 10px;
+}
+.oc-badge.bad  { background: var(--red2);   color: var(--red);   border: 1px solid rgba(255,107,107,0.4); }
+.oc-badge.good { background: var(--blue3);  color: var(--blue);  border: 1px solid rgba(0,166,214,0.4); }
+.oc-name {
+  font-family: 'JetBrains Mono', monospace; font-size: 13px;
+  font-weight: 700; margin-bottom: 8px;
+}
+.oc-name.bad  { color: var(--red); }
+.oc-name.good { color: var(--blue); }
+.oc-eq {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--bright); background: rgba(0,0,0,0.3);
+  border-radius: 4px; padding: 8px 10px; margin-bottom: 10px;
+  line-height: 1.7;
+}
+.oc-eq .hl { color: var(--orange); }
+.oc-eq .bad-hl { color: var(--red); }
+.oc-eq .good-hl { color: var(--green); }
+.oc-problem { font-size: 12px; line-height: 1.6; color: var(--text); }
+.oc-problem strong { color: var(--red); }
+.oc-solution { font-size: 12px; line-height: 1.6; color: var(--text); }
+.oc-solution strong { color: var(--green); }
+
+/* hyperparams */
+.hp-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+}
+.hp-item {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 6px; padding: 10px 12px;
+}
+.hp-key {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px;
+}
+.hp-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px; font-weight: 700; color: var(--blue);
+}
+
+/* ═══ LR SCHEDULE PAGE ═══ */
+.lr-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+svg.lr-chart { width: 100%; height: 220px; }
+
+.phase-list { display: flex; flex-direction: column; gap: 10px; }
+.phase-item {
+  border-radius: 6px; padding: 14px;
+  border: 1px solid var(--border2); background: var(--panel);
+  border-left: 3px solid;
+  display: flex; gap: 12px; align-items: flex-start;
+}
+.phase-item.explore { border-left-color: var(--orange); }
+.phase-item.converge { border-left-color: var(--blue); }
+.phase-item.refine  { border-left-color: var(--green); }
+.pi-epoch {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; font-weight: 700; white-space: nowrap; margin-top: 1px;
+}
+.pi-epoch.explore  { color: var(--orange); }
+.pi-epoch.converge { color: var(--blue); }
+.pi-epoch.refine   { color: var(--green); }
+.pi-text { font-size: 12px; color: var(--text); line-height: 1.55; }
+.pi-text strong { color: var(--bright); }
+
+/* ═══ REGULARISATION PAGE ═══ */
+.reg-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  margin-bottom: 20px;
+}
+.reg-card {
+  border-radius: 8px; padding: 16px;
+  border: 1px solid var(--border2); background: var(--panel);
+  position: relative; overflow: hidden;
+}
+.reg-card::after {
+  content: attr(data-num);
+  position: absolute; bottom: -4px; right: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 48px; font-weight: 700; opacity: 0.05;
+  line-height: 1; color: var(--bright);
+}
+.rc-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.08em; padding: 2px 8px; border-radius: 3px;
+  display: inline-block; margin-bottom: 8px;
+  border: 1px solid;
+}
+.rc-badge.wd    { color: var(--blue);   border-color: rgba(0,166,214,0.4);   background: var(--blue3); }
+.rc-badge.do    { color: var(--pink);   border-color: rgba(212,107,255,0.4); background: var(--pink2); }
+.rc-badge.gc    { color: var(--orange); border-color: rgba(245,158,63,0.4);  background: var(--orange2); }
+.rc-badge.es    { color: var(--green);  border-color: rgba(45,212,160,0.4);  background: var(--green2); }
+.rc-name {
+  font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  font-weight: 700; margin-bottom: 8px; color: var(--bright);
+}
+.rc-eq {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  background: rgba(0,0,0,0.3); border-radius: 4px;
+  padding: 6px 10px; margin-bottom: 8px; line-height: 1.7;
+  color: var(--bright);
+}
+.rc-desc { font-size: 12px; color: var(--text); line-height: 1.6; }
+.rc-desc strong { color: var(--bright); }
+
+/* reg interaction diagram */
+.reg-interaction {
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 20px;
+}
+.ri-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px;
+}
+.ri-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+}
+.ri-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; width: 90px; flex-shrink: 0; text-align: right;
+  color: var(--muted);
+}
+.ri-bar-track {
+  flex: 1; height: 8px; background: rgba(255,255,255,0.05);
+  border-radius: 4px; overflow: hidden;
+}
+.ri-bar-fill { height: 100%; border-radius: 4px; }
+.ri-effect {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px; width: 120px; flex-shrink: 0;
+  color: var(--muted); text-align: right;
+}
+
+/* ═══ AMP PAGE ═══ */
+.amp-flow {
+  display: flex; flex-direction: column; gap: 10px;
+  margin-bottom: 20px;
+}
+.amp-step {
+  display: flex; align-items: stretch; gap: 14px;
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 8px; overflow: hidden;
+}
+.amp-num {
+  width: 36px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px; font-weight: 700; color: var(--bg);
+}
+.amp-num.fp32 { background: var(--blue); }
+.amp-num.fp16 { background: var(--orange); }
+.amp-num.scale { background: var(--pink); }
+.amp-num.update { background: var(--green); }
+.amp-body { padding: 12px 14px; flex: 1; }
+.amp-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 700; margin-bottom: 4px;
+}
+.amp-title.fp32   { color: var(--blue); }
+.amp-title.fp16   { color: var(--orange); }
+.amp-title.scale  { color: var(--pink); }
+.amp-title.update { color: var(--green); }
+.amp-text { font-size: 12px; color: var(--text); line-height: 1.55; }
+.amp-badge {
+  font-family: 'JetBrains Mono', monospace; font-size: 9px;
+  padding: 1px 6px; border-radius: 3px; margin-left: 6px;
+  display: inline-block; vertical-align: middle;
+}
+.amp-badge.fp32   { background: rgba(0,166,214,0.2);   color: var(--blue);   border: 1px solid rgba(0,166,214,0.4); }
+.amp-badge.fp16   { background: rgba(245,158,63,0.2);  color: var(--orange); border: 1px solid rgba(245,158,63,0.4); }
+
+/* scaler diagram */
+.scaler-box {
+  background: var(--panel); border: 1px solid rgba(212,107,255,0.3);
+  border-radius: 8px; padding: 18px;
+}
+.scaler-title {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--pink); text-transform: uppercase; letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+.scaler-states {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.ss-box {
+  flex: 1; text-align: center;
+  background: var(--surface); border-radius: 6px;
+  padding: 12px 6px; border: 1px solid var(--border2);
+}
+.ss-icon { font-size: 20px; margin-bottom: 6px; }
+.ss-name {
+  font-family: 'JetBrains Mono', monospace; font-size: 9px;
+  color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em;
+  margin-bottom: 4px;
+}
+.ss-action { font-size: 11px; color: var(--text); }
+.ss-arrow { color: var(--muted); font-size: 20px; flex-shrink: 0; }
+
+/* ═══ EPOCH LOOP ═══ */
+.epoch-diagram {
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 10px; padding: 24px; margin-bottom: 20px;
+}
+.ed-title {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 20px;
+}
+.epoch-row {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+}
+.er-step {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--surface); border-radius: 6px;
+  padding: 8px 12px; border: 1px solid var(--border2); flex: 1;
+}
+.ers-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+}
+.ers-name {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--text); font-weight: 600;
+}
+.ers-detail { font-size: 11px; color: var(--muted); margin-left: auto; }
+.er-arrow { color: var(--muted); font-size: 14px; flex-shrink: 0; }
+
+.decision-box {
+  border: 1px dashed rgba(240,208,96,0.4);
+  background: var(--yellow2); border-radius: 6px;
+  padding: 10px 14px; margin: 8px 0;
+  display: flex; align-items: center; gap: 10px;
+}
+.db-icon { font-size: 16px; flex-shrink: 0; }
+.db-text {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--yellow); line-height: 1.5;
+}
+
+/* tooltip */
+.tooltip {
+  position: fixed; z-index: 999;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 10px 14px;
+  font-size: 11px; color: var(--text);
+  max-width: 260px; pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+  display: none;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.6;
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-title">Section 4 — Training Procedure</div>
+  <div class="hdr-sub">Vessel Speed Prediction · Deep Residual Network · RTX 5070 Ti</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPage('overview')">
+    <span class="tab-dot" style="background:#00A6D6"></span>Overview
+  </button>
+  <button class="tab" onclick="showPage('loss')">
+    <span class="tab-dot" style="background:#f59e3f"></span>Loss Function
+  </button>
+  <button class="tab" onclick="showPage('optimiser')">
+    <span class="tab-dot" style="background:#2dd4a0"></span>Optimiser
+  </button>
+  <button class="tab" onclick="showPage('schedule')">
+    <span class="tab-dot" style="background:#d46bff"></span>LR Schedule
+  </button>
+  <button class="tab" onclick="showPage('reg')">
+    <span class="tab-dot" style="background:#ff6b6b"></span>Regularisation
+  </button>
+  <button class="tab" onclick="showPage('amp')">
+    <span class="tab-dot" style="background:#f0d060"></span>Mixed Precision
+  </button>
+</div>
+
+<!-- ════════════ OVERVIEW ════════════ -->
+<div class="page active" id="page-overview">
+  <div class="sec-title">Four interlocking training components</div>
+
+  <div class="overview-grid">
+    <div class="component-card blue" onclick="showPage('loss')">
+      <div class="cc-num">1</div>
+      <div class="cc-icon">⚖️</div>
+      <div class="cc-label blue">Loss Function</div>
+      <div class="cc-desc">Huber loss interpolates between ℓ₁ and ℓ₂, bounding gradient influence of outlier harbour/manoeuvring states.</div>
+      <div class="cc-val">
+        <span class="tag blue">δ = 1.0</span>
+        <span class="tag blue">robust</span>
+        <span class="tag blue">smooth</span>
+      </div>
+    </div>
+    <div class="component-card green" onclick="showPage('optimiser')">
+      <div class="cc-num">2</div>
+      <div class="cc-icon">🎯</div>
+      <div class="cc-label green">Optimiser</div>
+      <div class="cc-desc">AdamW applies weight decay outside the adaptive gradient scaling, restoring the intended regularisation strength.</div>
+      <div class="cc-val">
+        <span class="tag green">AdamW</span>
+        <span class="tag green">λ=1e-4</span>
+        <span class="tag green">decoupled</span>
+      </div>
+    </div>
+    <div class="component-card orange" onclick="showPage('schedule')">
+      <div class="cc-num">3</div>
+      <div class="cc-icon">📉</div>
+      <div class="cc-label orange">LR Schedule</div>
+      <div class="cc-desc">Cosine annealing smoothly decays α from 10⁻³ to 10⁻⁶, enabling broad early exploration and fine late convergence.</div>
+      <div class="cc-val">
+        <span class="tag orange">cosine</span>
+        <span class="tag orange">T=100</span>
+        <span class="tag orange">no steps</span>
+      </div>
+    </div>
+    <div class="component-card pink" onclick="showPage('reg')">
+      <div class="cc-num">4</div>
+      <div class="cc-icon">🛡️</div>
+      <div class="cc-label pink">Regularisation</div>
+      <div class="cc-desc">Four complementary mechanisms: weight decay, dropout, gradient clipping, and early stopping. Each targets a distinct failure mode.</div>
+      <div class="cc-val">
+        <span class="tag pink">×4 mechanisms</span>
+        <span class="tag pink">p=0.20</span>
+        <span class="tag pink">clip=1.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="loop-diagram">
+    <div class="loop-title">Training Loop — Per Epoch</div>
+    <div class="loop-steps">
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">🔀</div>
+          <div class="ls-name">Shuffle</div>
+          <div class="ls-sub">B=1024</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">⚡</div>
+          <div class="ls-name">Forward</div>
+          <div class="ls-sub">FP16 AMP</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">⚖️</div>
+          <div class="ls-name">Huber</div>
+          <div class="ls-sub">δ=1.0</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">📐</div>
+          <div class="ls-name">Scale·∇</div>
+          <div class="ls-sub">AMP scaler</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">✂️</div>
+          <div class="ls-name">Clip ∇</div>
+          <div class="ls-sub">‖g‖≤1.0</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">🎯</div>
+          <div class="ls-name">AdamW</div>
+          <div class="ls-sub">step + wd</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">📉</div>
+          <div class="ls-name">Cosine</div>
+          <div class="ls-sub">anneal α</div>
+        </div>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step">
+        <div class="ls-box">
+          <div class="ls-icon">🔍</div>
+          <div class="ls-name">Val loss</div>
+          <div class="ls-sub">checkpoint?</div>
+        </div>
+      </div>
+    </div>
+    <div class="loop-footer">
+      <span class="tag blue">max 100 epochs</span>
+      <span class="tag green">early stop: patience 15</span>
+      <span class="tag orange">seed 42</span>
+      <span class="tag pink">best checkpoint retained</span>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ LOSS ════════════ -->
+<div class="page" id="page-loss">
+  <div class="sec-title">Huber loss — robust regression objective</div>
+
+  <div class="loss-grid">
+    <div class="formula-box">
+      <div class="fb-title" style="color:var(--orange)">Piecewise Definition</div>
+      <div class="formula">
+<span class="comment">-- quadratic regime (|r| ≤ δ)</span><br>
+L(y,ŷ) = <span class="val">½</span>(y − ŷ)²<br><br>
+<span class="comment">-- linear regime (|r| > δ)</span><br>
+L(y,ŷ) = <span class="val">δ</span>·(|y−ŷ| − <span class="val">δ/2</span>)<br><br>
+<span class="kw">δ</span> = <span class="val">1.0</span>  <span class="comment">← in standardised space</span>
+      </div>
+      <div class="fb-title" style="color:var(--blue); margin-top:12px">Gradient (bounded)</div>
+      <div class="formula">
+∂L/∂ŷ = <span class="cond">−(y−ŷ)</span>       if |r| ≤ δ<br>
+∂L/∂ŷ = <span class="cond">−δ·sign(r)</span>   otherwise<br><br>
+<span class="comment">-- max gradient magnitude = δ = 1.0</span><br>
+<span class="comment">-- MSE: unbounded ∝ |r|</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="formula-box" style="margin-bottom:12px">
+        <div class="fb-title" style="color:var(--blue)">Why not MSE?</div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <div style="background:var(--red2);border:1px solid rgba(255,107,107,0.3);border-radius:5px;padding:10px 12px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--red);font-weight:700;margin-bottom:4px">✗ MSE PROBLEM 1 — Heavy tail bias</div>
+            <div style="font-size:12px;color:var(--text)">Squared loss gives outlier harbour/manoeuvring records quadratically more gradient weight → biases model away from transit regime.</div>
+          </div>
+          <div style="background:var(--red2);border:1px solid rgba(255,107,107,0.3);border-radius:5px;padding:10px 12px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--red);font-weight:700;margin-bottom:4px">✗ MSE PROBLEM 2 — Irreducible noise</div>
+            <div style="font-size:12px;color:var(--text)">Low-speed states have unobserved control inputs (thrusters, current). MSE forces fitting unpredictable observations at cost of transit accuracy.</div>
+          </div>
+          <div style="background:var(--green2);border:1px solid rgba(45,212,160,0.3);border-radius:5px;padding:10px 12px">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--green);font-weight:700;margin-bottom:4px">✓ HUBER SOLUTION</div>
+            <div style="font-size:12px;color:var(--text)">Gradient capped at δ for large residuals → extreme observations exert fixed-magnitude influence. Transit regime dominates learning.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="props-grid">
+        <div class="prop-item">
+          <div class="pi-val">δ=1.0</div>
+          <div class="pi-label">transition point (standardised)</div>
+        </div>
+        <div class="prop-item">
+          <div class="pi-val">≡1σ</div>
+          <div class="pi-label">≈ 1 std dev of speed dist.</div>
+        </div>
+        <div class="prop-item">
+          <div class="pi-val">C¹</div>
+          <div class="pi-label">smooth everywhere</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="loss-compare">
+    <div class="lc-title">Loss curve comparison — Huber vs MSE vs MAE</div>
+    <svg class="lc" viewBox="0 0 600 200">
+      <defs>
+        <marker id="ah" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6" fill="none" stroke="#4a6a7e" stroke-width="1.5"/>
+        </marker>
+      </defs>
+      <!-- axes -->
+      <line x1="50" y1="170" x2="560" y2="170" stroke="#4a6a7e" stroke-width="1" marker-end="url(#ah)"/>
+      <line x1="50" y1="170" x2="50" y2="20"  stroke="#4a6a7e" stroke-width="1" marker-end="url(#ah)"/>
+      <!-- axis labels -->
+      <text x="555" y="185" fill="#4a6a7e" font-size="11" font-family="JetBrains Mono">r</text>
+      <text x="28"  y="25"  fill="#4a6a7e" font-size="11" font-family="JetBrains Mono">L</text>
+      <!-- zero marker -->
+      <line x1="305" y1="165" x2="305" y2="175" stroke="#4a6a7e" stroke-width="1"/>
+      <text x="298" y="186" fill="#4a6a7e" font-size="10" font-family="JetBrains Mono">0</text>
+      <!-- delta markers -->
+      <line x1="390" y1="165" x2="390" y2="175" stroke="rgba(0,166,214,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+      <line x1="220" y1="165" x2="220" y2="175" stroke="rgba(0,166,214,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+      <text x="385" y="186" fill="rgba(0,166,214,0.7)" font-size="9" font-family="JetBrains Mono">+δ</text>
+      <text x="215" y="186" fill="rgba(0,166,214,0.7)" font-size="9" font-family="JetBrains Mono">-δ</text>
+
+      <!-- MSE curve (red) -->
+      <polyline points="50,170 80,158 110,140 140,118 170,92 200,68 220,56 250,38 270,28 290,22 305,20 320,22 340,28 360,38 390,56 410,68 440,92 470,118 500,140 530,158 560,170"
+        fill="none" stroke="rgba(255,107,107,0.7)" stroke-width="2" stroke-dasharray="6,3"/>
+      <!-- MAE curve (muted) -->
+      <polyline points="50,100 130,118 220,140 305,170 390,140 480,118 560,100"
+        fill="none" stroke="rgba(100,140,160,0.6)" stroke-width="2" stroke-dasharray="3,3"/>
+      <!-- Huber curve (blue) -->
+      <polyline points="50,110 100,128 160,146 220,158 250,163 275,167 290,169 305,170 320,169 335,167 360,163 390,158 430,146 490,128 540,110"
+        fill="none" stroke="var(--blue)" stroke-width="2.5"/>
+
+      <!-- labels -->
+      <text x="68" y="105" fill="rgba(255,107,107,0.9)" font-size="10" font-family="JetBrains Mono">MSE</text>
+      <text x="68" y="95"  fill="rgba(100,140,160,0.9)" font-size="10" font-family="JetBrains Mono">MAE</text>
+      <text x="68" y="115" fill="var(--blue)"             font-size="10" font-family="JetBrains Mono">Huber</text>
+      <rect x="60" y="87" width="50" height="35" fill="none" stroke="var(--border2)" rx="3"/>
+    </svg>
+  </div>
+</div>
+
+<!-- ════════════ OPTIMISER ════════════ -->
+<div class="page" id="page-optimiser">
+  <div class="sec-title">AdamW — decoupled weight decay</div>
+
+  <div class="opt-compare">
+    <div class="opt-card bad">
+      <div class="oc-badge bad">✗ Adam + L2</div>
+      <div class="oc-name bad">Coupled Weight Decay</div>
+      <div class="oc-eq">
+θ ← θ − α · <span class="hl">m̂/(√v̂+ε)</span> − α·<span class="bad-hl">λ·θ/(√v̂+ε)</span>
+      </div>
+      <div class="oc-problem"><strong>Problem:</strong> the λ·θ decay term is divided by √v̂, which is large for frequently-updated parameters. High-variance parameters receive <strong>less</strong> regularisation than intended — the opposite of the desired effect.</div>
+    </div>
+    <div class="opt-card good">
+      <div class="oc-badge good">✓ AdamW</div>
+      <div class="oc-name good">Decoupled Weight Decay</div>
+      <div class="oc-eq">
+θ ← θ − α · <span class="hl">m̂/(√v̂+ε)</span> − α·<span class="good-hl">λ·θ</span>
+      </div>
+      <div class="oc-solution"><strong>Solution:</strong> weight decay applied <strong>directly to parameters</strong>, outside the adaptive scaling. All parameters receive uniform λ·θ shrinkage, independent of gradient history. Regularisation behaves as intended.</div>
+    </div>
+  </div>
+
+  <div class="formula-box" style="margin-bottom:16px">
+    <div class="fb-title" style="color:var(--green)">Moment Updates</div>
+    <div class="formula">
+<span class="kw">m</span>_t = β₁·m_(t-1) + (1−β₁)·g_t        <span class="comment">← 1st moment  β₁=0.9</span><br>
+<span class="kw">v</span>_t = β₂·v_(t-1) + (1−β₂)·g_t²       <span class="comment">← 2nd moment  β₂=0.999</span><br>
+m̂_t = m_t/(1−β₁ᵗ)                        <span class="comment">← bias correction</span><br>
+v̂_t = v_t/(1−β₂ᵗ)                        <span class="comment">← bias correction</span>
+    </div>
+  </div>
+
+  <div class="hp-grid">
+    <div class="hp-item"><div class="hp-key">β₁</div><div class="hp-val">0.9</div></div>
+    <div class="hp-item"><div class="hp-key">β₂</div><div class="hp-val">0.999</div></div>
+    <div class="hp-item"><div class="hp-key">ε</div><div class="hp-val">1e-8</div></div>
+    <div class="hp-item"><div class="hp-key">α₀</div><div class="hp-val">1e-3</div></div>
+    <div class="hp-item"><div class="hp-key">λ (weight decay)</div><div class="hp-val">1e-4</div></div>
+    <div class="hp-item"><div class="hp-key">batch size B</div><div class="hp-val">1024</div></div>
+  </div>
+</div>
+
+<!-- ════════════ LR SCHEDULE ════════════ -->
+<div class="page" id="page-schedule">
+  <div class="sec-title">Cosine annealing — learning rate schedule</div>
+
+  <div class="lr-layout">
+    <div>
+      <div class="formula-box" style="margin-bottom:14px">
+        <div class="fb-title" style="color:var(--pink)">Schedule Formula</div>
+        <div class="formula">
+α_t = α_min + ½·(α₀−α_min)·(1 + cos(πt/T))<br><br>
+<span class="kw">α₀</span>   = <span class="val">1e-3</span>   <span class="comment">← initial (grid-searched)</span><br>
+<span class="kw">α_min</span> = <span class="val">1e-6</span>   <span class="comment">← floor</span><br>
+<span class="kw">T</span>     = <span class="val">100</span>    <span class="comment">← max epochs</span>
+        </div>
+      </div>
+
+      <div style="background:var(--panel);border:1px solid var(--border2);border-radius:8px;padding:16px">
+        <svg class="lr-chart" viewBox="0 0 340 220">
+          <defs>
+            <marker id="ah2" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6" fill="none" stroke="#4a6a7e" stroke-width="1.5"/>
+            </marker>
+            <linearGradient id="lrGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"   stop-color="#f59e3f" stop-opacity="0.3"/>
+              <stop offset="40%"  stop-color="#00A6D6" stop-opacity="0.2"/>
+              <stop offset="100%" stop-color="#2dd4a0" stop-opacity="0.1"/>
+            </linearGradient>
+          </defs>
+          <!-- axes -->
+          <line x1="40" y1="185" x2="320" y2="185" stroke="#4a6a7e" stroke-width="1" marker-end="url(#ah2)"/>
+          <line x1="40" y1="185" x2="40"  y2="20"  stroke="#4a6a7e" stroke-width="1" marker-end="url(#ah2)"/>
+          <text x="315" y="198" fill="#4a6a7e" font-size="9" font-family="JetBrains Mono">epoch</text>
+          <text x="20"  y="18"  fill="#4a6a7e" font-size="9" font-family="JetBrains Mono">α</text>
+          <!-- y labels -->
+          <text x="8" y="35"  fill="#4a6a7e" font-size="8" font-family="JetBrains Mono">1e-3</text>
+          <text x="8" y="188" fill="#4a6a7e" font-size="8" font-family="JetBrains Mono">1e-6</text>
+          <!-- fill area under curve -->
+          <path d="M40,35 C60,35 80,40 110,60 140,90 170,130 200,155 230,170 260,178 290,182 310,183 310,185 40,185 Z"
+            fill="url(#lrGrad)" opacity="0.6"/>
+          <!-- cosine curve -->
+          <path d="M40,35 C60,35 80,40 110,60 140,90 170,130 200,155 230,170 260,178 290,182 310,183"
+            fill="none" stroke="var(--pink)" stroke-width="2.5"/>
+          <!-- phase zones -->
+          <line x1="120" y1="30" x2="120" y2="185" stroke="rgba(245,158,63,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+          <line x1="240" y1="30" x2="240" y2="185" stroke="rgba(0,166,214,0.3)"   stroke-width="1" stroke-dasharray="4,3"/>
+          <text x="55"  y="210" fill="rgba(245,158,63,0.8)" font-size="8" font-family="JetBrains Mono">Explore</text>
+          <text x="155" y="210" fill="rgba(0,166,214,0.8)"  font-size="8" font-family="JetBrains Mono">Converge</text>
+          <text x="248" y="210" fill="rgba(45,212,160,0.8)" font-size="8" font-family="JetBrains Mono">Refine</text>
+          <!-- k* annotation -->
+          <line x1="195" y1="30" x2="195" y2="185" stroke="rgba(240,208,96,0.5)" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <text x="158" y="27" fill="var(--yellow)" font-size="8" font-family="JetBrains Mono">k* (early stop)</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="phase-list">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px">Three training phases</div>
+
+      <div class="phase-item explore">
+        <div>
+          <div class="pi-epoch explore">Epochs 0–30 · Explore</div>
+          <div class="pi-text"><strong>Large α ≈ 10⁻³</strong> — broad exploration of the loss landscape. Optimiser escapes shallow local minima and saddle points near random initialisation.</div>
+        </div>
+      </div>
+
+      <div class="phase-item converge">
+        <div>
+          <div class="pi-epoch converge">Epochs 30–70 · Converge</div>
+          <div class="pi-text"><strong>Moderate α, steep cosine decay</strong> — rapid descent toward the optimum basin. Validation loss decreases most steeply in this phase.</div>
+        </div>
+      </div>
+
+      <div class="phase-item refine">
+        <div>
+          <div class="pi-epoch refine">Epochs 70–100 · Refine</div>
+          <div class="pi-text"><strong>Small α → 10⁻⁶</strong> — fine-grained convergence near the minimum. Analogous to simulated annealing slow cooling. Reduces generalisation error vs. abrupt stop.</div>
+        </div>
+      </div>
+
+      <div style="background:var(--yellow2);border:1px dashed rgba(240,208,96,0.4);border-radius:6px;padding:12px;margin-top:6px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--yellow);font-weight:700;margin-bottom:4px">⚡ Interaction with Early Stopping</div>
+        <div style="font-size:12px;color:var(--text)">If training stops at epoch k* &lt; T, the cosine schedule still provides monotonically decreasing α over [0, k*] — no mismatch between schedule horizon and actual training duration.</div>
+      </div>
+
+      <div style="background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:12px">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);font-weight:700;margin-bottom:6px">VS step-decay schedule</div>
+        <div style="font-size:12px;color:var(--text);">Step decay applies α ← α/γ at fixed epochs → <span style="color:var(--red)">sharp discontinuities</span> cause temporary loss instability. Cosine has <span style="color:var(--green)">no discontinuities</span>.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ REGULARISATION ════════════ -->
+<div class="page" id="page-reg">
+  <div class="sec-title">Four complementary regularisation mechanisms</div>
+
+  <div class="reg-grid">
+    <div class="reg-card" data-num="1">
+      <div class="rc-badge wd">Weight Decay</div>
+      <div class="rc-name">L2 Parameter Shrinkage</div>
+      <div class="rc-eq">θ ← (1 − αλ)·θ &nbsp; λ=1e-4</div>
+      <div class="rc-desc">
+        Equivalent to a <strong>Gaussian prior</strong> p(θ) ∝ exp(−λ‖θ‖²/2) in MAP interpretation. Biases all parameters toward small magnitudes, reducing effective model complexity. Applied via AdamW decoupling — uniform across all parameters.
+      </div>
+    </div>
+    <div class="reg-card" data-num="2">
+      <div class="rc-badge do">Dropout</div>
+      <div class="rc-name">Stochastic Sub-network Training</div>
+      <div class="rc-eq">h_i ← h_i · Bernoulli(1−p) &nbsp; p=0.20</div>
+      <div class="rc-desc">
+        At p=0.20, 20% of neurons zeroed per forward pass. Trains <strong>implicit ensemble</strong> of 2^d sub-networks sharing parameters. At inference: all units active, scaled by (1−p). Applied inside ResBlocks and at transition layers.
+      </div>
+    </div>
+    <div class="reg-card" data-num="3">
+      <div class="rc-badge gc">Gradient Clipping</div>
+      <div class="rc-name">Global Norm Capping</div>
+      <div class="rc-eq">g ← g · min(1, 1/‖g‖₂) &nbsp; ‖g‖≤1.0</div>
+      <div class="rc-desc">
+        Preserves <strong>gradient direction</strong>, caps step magnitude. Prevents catastrophic updates in early epochs near random init (steep ridges) and in batches mixing harbour + transit observations (large multi-direction gradients).
+      </div>
+    </div>
+    <div class="reg-card" data-num="4">
+      <div class="rc-badge es">Early Stopping</div>
+      <div class="rc-name">Optimal Checkpoint Selection</div>
+      <div class="rc-eq">stop if val_loss no improve for 15 epochs</div>
+      <div class="rc-desc">
+        Terminates at point of best generalisation before memorisation of training noise. Patience=15 chosen to tolerate <strong>cosine annealing plateaux</strong> during steep decay phase, while preventing significant overfit past the optimal checkpoint.
+      </div>
+    </div>
+  </div>
+
+  <div class="reg-interaction">
+    <div class="ri-title">Regularisation coverage — which failure modes each mechanism addresses</div>
+
+    <div class="ri-row">
+      <div class="ri-label">Weight Decay</div>
+      <div class="ri-bar-track"><div class="ri-bar-fill" style="width:85%;background:linear-gradient(90deg,var(--blue),rgba(0,166,214,0.3))"></div></div>
+      <div class="ri-effect" style="color:var(--blue)">overly large weights</div>
+    </div>
+    <div class="ri-row">
+      <div class="ri-label">Dropout</div>
+      <div class="ri-bar-track"><div class="ri-bar-fill" style="width:70%;background:linear-gradient(90deg,var(--pink),rgba(212,107,255,0.3))"></div></div>
+      <div class="ri-effect" style="color:var(--pink)">co-adaptation / overfit</div>
+    </div>
+    <div class="ri-row">
+      <div class="ri-label">Grad Clip</div>
+      <div class="ri-bar-track"><div class="ri-bar-fill" style="width:55%;background:linear-gradient(90deg,var(--orange),rgba(245,158,63,0.3))"></div></div>
+      <div class="ri-effect" style="color:var(--orange)">training instability</div>
+    </div>
+    <div class="ri-row">
+      <div class="ri-label">Early Stop</div>
+      <div class="ri-bar-track"><div class="ri-bar-fill" style="width:90%;background:linear-gradient(90deg,var(--green),rgba(45,212,160,0.3))"></div></div>
+      <div class="ri-effect" style="color:var(--green)">late-epoch memorisation</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ AMP ════════════ -->
+<div class="page" id="page-amp">
+  <div class="sec-title">Automatic Mixed Precision — FP16 / FP32 execution</div>
+
+  <div class="amp-flow">
+    <div class="amp-step">
+      <div class="amp-num fp32">1</div>
+      <div class="amp-body">
+        <div class="amp-title fp32">FP32 Master Parameters <span class="amp-badge fp32">float32</span></div>
+        <div class="amp-text">All learnable parameters θ are stored in full FP32 precision. This ensures stable gradient accumulation and parameter updates without quantisation error.</div>
+      </div>
+    </div>
+    <div class="amp-step">
+      <div class="amp-num fp16">2</div>
+      <div class="amp-body">
+        <div class="amp-title fp16">FP16 Forward Pass <span class="amp-badge fp16">float16</span></div>
+        <div class="amp-text">FP32 parameters are cast to FP16 for linear layers and batch normalisation. Blackwell tensor cores process FP16 matrix multiplications at ~2× the throughput of FP32. Memory bandwidth reduced by 50%.</div>
+      </div>
+    </div>
+    <div class="amp-step">
+      <div class="amp-num fp16">3</div>
+      <div class="amp-body">
+        <div class="amp-title fp16">FP16 Backward Pass — Scaled Loss <span class="amp-badge fp16">float16</span></div>
+        <div class="amp-text">Loss multiplied by scale factor s (init: 2¹⁶) before backprop: <span style="font-family:'JetBrains Mono',monospace">∇θ_scaled = s · ∇θL</span>. Shifts small gradient magnitudes out of the FP16 underflow range (~6×10⁻⁵).</div>
+      </div>
+    </div>
+    <div class="amp-step">
+      <div class="amp-num scale">4</div>
+      <div class="amp-body">
+        <div class="amp-title scale">Dynamic Scaler Check <span class="amp-badge fp32">float32</span></div>
+        <div class="amp-text">After backward: check for NaN/Inf. If overflow → skip update, halve s. If stable for N steps → multiply s by growth factor. No overflows observed on Track-2 training run.</div>
+      </div>
+    </div>
+    <div class="amp-step">
+      <div class="amp-num update">5</div>
+      <div class="amp-body">
+        <div class="amp-title update">FP32 Parameter Update <span class="amp-badge fp32">float32</span></div>
+        <div class="amp-text">Unscale gradients: <span style="font-family:'JetBrains Mono',monospace">∇θ = ∇θ_scaled / s</span>. Apply AdamW update to FP32 master parameters. Gradient clip applied here before AdamW step.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scaler-box">
+    <div class="scaler-title">Dynamic Gradient Scaler — State Machine</div>
+    <div class="scaler-states">
+      <div class="ss-box">
+        <div class="ss-icon">🔢</div>
+        <div class="ss-name">Initialise</div>
+        <div class="ss-action" style="color:var(--blue)">s₀ = 2¹⁶</div>
+      </div>
+      <div class="ss-arrow">→</div>
+      <div class="ss-box">
+        <div class="ss-icon">⚡</div>
+        <div class="ss-name">Forward + Backward</div>
+        <div class="ss-action" style="color:var(--orange)">scaled loss</div>
+      </div>
+      <div class="ss-arrow">→</div>
+      <div class="ss-box">
+        <div class="ss-icon">🔍</div>
+        <div class="ss-name">Check NaN/Inf</div>
+        <div class="ss-action" style="color:var(--yellow)">detect overflow</div>
+      </div>
+      <div class="ss-arrow">→</div>
+      <div class="ss-box">
+        <div class="ss-icon">✅</div>
+        <div class="ss-name">Stable</div>
+        <div class="ss-action" style="color:var(--green)">s ← s · 2^0.001</div>
+      </div>
+      <div class="ss-arrow" style="color:var(--red)">⚠</div>
+      <div class="ss-box">
+        <div class="ss-icon">⬇️</div>
+        <div class="ss-name">Overflow</div>
+        <div class="ss-action" style="color:var(--red)">s ← s / 2, skip</div>
+      </div>
+    </div>
+    <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap">
+      <span class="tag blue">1.5–2× throughput vs FP32</span>
+      <span class="tag green">0 overflow events (Track-2)</span>
+      <span class="tag orange">negligible accuracy loss</span>
+      <span class="tag pink">RTX 5070 Ti Blackwell tensor cores</span>
+    </div>
+  </div>
+</div>
+
+<script>
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const tabs = {
+    overview:'Overview', loss:'Loss Function', optimiser:'Optimiser',
+    schedule:'LR Schedule', reg:'Regularisation', amp:'Mixed Precision'
+  };
+  document.querySelectorAll('.tab').forEach(t => {
+    if (t.textContent.trim().includes(tabs[id])) t.classList.add('active');
+  });
+}
+</script>
+</body>
+</html>

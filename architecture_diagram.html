@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Residual Network Architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #00A6D6;
+    --blue-dim: rgba(0,166,214,0.12);
+    --blue-mid: rgba(0,166,214,0.35);
+    --dark: #0a0f14;
+    --panel: #111820;
+    --panel2: #151d26;
+    --border: rgba(0,166,214,0.22);
+    --text: #d8e8f0;
+    --text-dim: #6a8fa8;
+    --green: #39d98a;
+    --orange: #f5a623;
+    --pink: #e05aff;
+    --white: #f0f6fa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--dark);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    padding: 28px 36px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 18px;
+    background: linear-gradient(180deg, rgba(0,166,214,0.06) 0%, transparent 100%);
+  }
+  .header h1 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--blue);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .header span {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 0;
+    height: calc(100vh - 73px);
+  }
+
+  /* ── LEFT: DIAGRAM ── */
+  .diagram-area {
+    padding: 24px 20px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .diagram-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 8px;
+    align-self: flex-start;
+    padding-left: 4px;
+  }
+
+  /* Layer blocks */
+  .layer-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 560px;
+    position: relative;
+  }
+
+  .layer-block {
+    flex: 1;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    background: var(--panel);
+  }
+  .layer-block:hover, .layer-block.active {
+    border-color: var(--blue);
+    background: var(--blue-dim);
+    box-shadow: 0 0 18px rgba(0,166,214,0.15);
+  }
+
+  .layer-block.input-block { border-color: rgba(57,217,138,0.4); background: rgba(57,217,138,0.06); }
+  .layer-block.input-block:hover, .layer-block.input-block.active { border-color: var(--green); background: rgba(57,217,138,0.12); }
+
+  .layer-block.output-block { border-color: rgba(245,166,35,0.4); background: rgba(245,166,35,0.06); }
+  .layer-block.output-block:hover, .layer-block.output-block.active { border-color: var(--orange); background: rgba(245,166,35,0.12); }
+
+  .layer-block.res-block { border-color: rgba(224,90,255,0.35); background: rgba(224,90,255,0.06); }
+  .layer-block.res-block:hover, .layer-block.res-block.active { border-color: var(--pink); background: rgba(224,90,255,0.12); }
+
+  .layer-block.trans-block { border-color: rgba(0,166,214,0.35); background: rgba(0,166,214,0.06); }
+
+  .lb-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 2px;
+  }
+  .lb-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+  .lb-shape {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--blue);
+    margin-top: 3px;
+  }
+  .lb-shape.green { color: var(--green); }
+  .lb-shape.orange { color: var(--orange); }
+  .lb-shape.pink { color: var(--pink); }
+
+  /* param badge */
+  .param-badge {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 3px;
+    padding: 2px 5px;
+  }
+
+  /* connector arrow */
+  .connector {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    flex-shrink: 0;
+  }
+  .conn-line {
+    width: 1px;
+    background: var(--border);
+    flex: 1;
+    min-height: 8px;
+  }
+  .conn-arrow {
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid var(--text-dim);
+    margin-top: -1px;
+  }
+
+  /* skip / residual connection */
+  .res-wrapper {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    max-width: 560px;
+    gap: 0;
+  }
+
+  .res-inner {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .skip-rail {
+    width: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    margin-left: 8px;
+    flex-shrink: 0;
+  }
+  .skip-line-v {
+    width: 2px;
+    flex: 1;
+    background: linear-gradient(180deg, var(--pink) 0%, rgba(224,90,255,0.3) 100%);
+    border-radius: 1px;
+  }
+  .skip-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--pink);
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    letter-spacing: 0.1em;
+    padding: 4px 0;
+    white-space: nowrap;
+  }
+  .skip-arrow-h {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-right: 7px solid var(--pink);
+  }
+
+  /* plus node */
+  .plus-node {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    border: 1.5px solid var(--pink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--pink);
+    background: rgba(224,90,255,0.08);
+    flex-shrink: 0;
+    margin-left: 8px;
+    align-self: flex-end;
+    margin-bottom: 2px;
+  }
+
+  /* arrow between sections */
+  .section-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 560px;
+    gap: 8px;
+    margin: 4px 0;
+  }
+  .sa-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .sa-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  /* vertical flow arrow */
+  .v-arrow {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    justify-content: center;
+    padding: 2px 0;
+  }
+  .v-arrow-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .v-line { width: 1px; height: 14px; background: var(--border); }
+  .v-tip {
+    width: 0; height: 0;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 6px solid var(--text-dim);
+  }
+
+  /* section divider label */
+  .sec-divider {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 4px;
+  }
+  .sd-line { flex: 1; height: 1px; background: var(--border); }
+  .sd-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    padding: 0 4px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+  }
+
+  /* ── RIGHT PANEL ── */
+  .info-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .info-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: none;
+    background: none;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); background: var(--blue-dim); }
+
+  .tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: none;
+  }
+  .tab-content.active { display: block; }
+
+  /* detail card */
+  .detail-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .detail-card h3 {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--blue);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .detail-card p {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.65;
+    margin-bottom: 6px;
+  }
+  .detail-card p:last-child { margin-bottom: 0; }
+
+  /* kv row */
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    gap: 12px;
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-key {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .kv-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--white);
+    text-align: right;
+  }
+  .kv-val.blue { color: var(--blue); }
+  .kv-val.green { color: var(--green); }
+  .kv-val.pink { color: var(--pink); }
+  .kv-val.orange { color: var(--orange); }
+
+  /* selected layer info */
+  .selected-info {
+    background: var(--blue-dim);
+    border: 1px solid var(--blue);
+    border-radius: 6px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .selected-info h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--blue);
+    margin-bottom: 10px;
+  }
+  .selected-info.hidden { display: none; }
+
+  /* param bar */
+  .param-bar-row {
+    margin: 10px 0;
+  }
+  .pb-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+  .pb-track {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .pb-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--pink));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  /* legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ResBlock zoom diagram */
+  .resblock-zoom {
+    background: var(--panel2);
+    border: 1px solid rgba(224,90,255,0.3);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .resblock-zoom h3 {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--pink);
+    margin-bottom: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .rz-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+  .rz-box {
+    flex: 1;
+    padding: 5px 8px;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 10px;
+    font-family: 'IBM Plex Mono', monospace;
+    border: 1px solid;
+  }
+  .rz-box.bn { border-color: rgba(0,166,214,0.5); color: var(--blue); background: var(--blue-dim); }
+  .rz-box.act { border-color: rgba(57,217,138,0.5); color: var(--green); background: rgba(57,217,138,0.07); }
+  .rz-box.lin { border-color: rgba(255,255,255,0.2); color: var(--text); background: rgba(255,255,255,0.04); }
+  .rz-box.drop { border-color: rgba(245,166,35,0.5); color: var(--orange); background: rgba(245,166,35,0.07); }
+  .rz-box.add { border-color: rgba(224,90,255,0.5); color: var(--pink); background: rgba(224,90,255,0.07); }
+  .rz-arrow { color: var(--text-dim); font-size: 11px; }
+
+  .rz-skip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed rgba(224,90,255,0.2);
+  }
+  .rz-skip-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--pink), transparent);
+    border-top: 1px dashed rgba(224,90,255,0.6);
+  }
+  .rz-skip-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--pink);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>ResNet Architecture — Vessel Speed Prediction</h1>
+  <span>f<sub>θ</sub> : ℝ<sup>40</sup> → ℝ &nbsp;|&nbsp; ~530K parameters &nbsp;|&nbsp; Click any layer to inspect</span>
+</div>
+
+<div class="main">
+
+  <!-- ── DIAGRAM ── -->
+  <div class="diagram-area" id="diagramArea">
+    <div class="diagram-label">Forward pass — top to bottom</div>
+
+    <!-- INPUT -->
+    <div class="layer-row">
+      <div class="layer-block input-block" data-id="input" onclick="selectLayer('input')">
+        <div class="lb-name">Input</div>
+        <div class="lb-type">40 sensor features · standardised</div>
+        <div class="lb-shape green">B × 40</div>
+        <div class="param-badge">—</div>
+      </div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- PROJECTION -->
+    <div class="layer-block trans-block" style="max-width:560px;width:100%" data-id="proj" onclick="selectLayer('proj')">
+      <div class="lb-name">Input Projection</div>
+      <div class="lb-type">Linear → BatchNorm → GELU</div>
+      <div class="lb-shape">B × 512</div>
+      <div class="param-badge">21,504</div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- RESBLOCKS 512 -->
+    <div class="sec-divider" style="max-width:560px;width:100%">
+      <div class="sd-line"></div>
+      <div class="sd-label">Stage 1 — width 512</div>
+      <div class="sd-line"></div>
+    </div>
+
+    <div class="res-wrapper">
+      <div class="res-inner">
+        <div class="layer-block res-block" data-id="res512a" onclick="selectLayer('res512a')">
+          <div class="lb-name">Residual Block 1</div>
+          <div class="lb-type">Linear → BN → GELU → Dropout → Linear → BN</div>
+          <div class="lb-shape pink">B × 512  +  skip</div>
+          <div class="param-badge">525,568</div>
+        </div>
+        <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+        <div class="layer-block res-block" data-id="res512b" onclick="selectLayer('res512b')">
+          <div class="lb-name">Residual Block 2</div>
+          <div class="lb-type">Linear → BN → GELU → Dropout → Linear → BN</div>
+          <div class="lb-shape pink">B × 512  +  skip</div>
+          <div class="param-badge">525,568</div>
+        </div>
+      </div>
+      <div class="skip-rail">
+        <div class="skip-label">skip connections</div>
+        <div class="skip-line-v"></div>
+      </div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- TRANSITION 1 -->
+    <div class="sec-divider" style="max-width:560px;width:100%">
+      <div class="sd-line"></div>
+      <div class="sd-label">Width reduction  512 → 256</div>
+      <div class="sd-line"></div>
+    </div>
+
+    <div class="layer-block trans-block" style="max-width:560px;width:100%" data-id="trans1" onclick="selectLayer('trans1')">
+      <div class="lb-name">Transition Layer 1</div>
+      <div class="lb-type">Linear → BatchNorm → GELU → Dropout (p=0.2)</div>
+      <div class="lb-shape">B × 256</div>
+      <div class="param-badge">131,584</div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- RESBLOCKS 256 -->
+    <div class="sec-divider" style="max-width:560px;width:100%">
+      <div class="sd-line"></div>
+      <div class="sd-label">Stage 2 — width 256</div>
+      <div class="sd-line"></div>
+    </div>
+
+    <div class="res-wrapper">
+      <div class="res-inner">
+        <div class="layer-block res-block" data-id="res256a" onclick="selectLayer('res256a')">
+          <div class="lb-name">Residual Block 3</div>
+          <div class="lb-type">Linear → BN → GELU → Dropout → Linear → BN</div>
+          <div class="lb-shape pink">B × 256  +  skip</div>
+          <div class="param-badge">131,584</div>
+        </div>
+        <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+        <div class="layer-block res-block" data-id="res256b" onclick="selectLayer('res256b')">
+          <div class="lb-name">Residual Block 4</div>
+          <div class="lb-type">Linear → BN → GELU → Dropout → Linear → BN</div>
+          <div class="lb-shape pink">B × 256  +  skip</div>
+          <div class="param-badge">131,584</div>
+        </div>
+      </div>
+      <div class="skip-rail">
+        <div class="skip-label">skip connections</div>
+        <div class="skip-line-v"></div>
+      </div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- TRANSITION 2 -->
+    <div class="sec-divider" style="max-width:560px;width:100%">
+      <div class="sd-line"></div>
+      <div class="sd-label">Width reduction  256 → 128</div>
+      <div class="sd-line"></div>
+    </div>
+
+    <div class="layer-block trans-block" style="max-width:560px;width:100%" data-id="trans2" onclick="selectLayer('trans2')">
+      <div class="lb-name">Transition Layer 2</div>
+      <div class="lb-type">Linear → BatchNorm → GELU → Dropout (p=0.2)</div>
+      <div class="lb-shape">B × 128</div>
+      <div class="param-badge">33,152</div>
+    </div>
+
+    <div class="v-arrow"><div class="v-arrow-inner"><div class="v-line"></div><div class="v-tip"></div></div></div>
+
+    <!-- OUTPUT -->
+    <div class="layer-block output-block" style="max-width:560px;width:100%" data-id="output" onclick="selectLayer('output')">
+      <div class="lb-name">Output Head</div>
+      <div class="lb-type">Linear (no activation) → inverse standardise</div>
+      <div class="lb-shape orange">B × 1 &nbsp;→&nbsp; GPS speed [knots]</div>
+      <div class="param-badge">129</div>
+    </div>
+
+    <div style="height:20px"></div>
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="info-panel">
+
+    <div class="info-tabs">
+      <button class="tab-btn active" onclick="switchTab('inspect')">Inspect</button>
+      <button class="tab-btn" onclick="switchTab('summary')">Summary</button>
+      <button class="tab-btn" onclick="switchTab('resblock')">ResBlock</button>
+    </div>
+
+    <!-- INSPECT TAB -->
+    <div class="tab-content active" id="tab-inspect">
+      <div class="selected-info hidden" id="selectedInfo">
+        <h3 id="si-name">—</h3>
+        <div id="si-body"></div>
+      </div>
+      <div class="detail-card" id="defaultCard">
+        <h3>← Click any layer</h3>
+        <p>Select a layer in the diagram to inspect its role, design rationale, input/output dimensions, and parameter count.</p>
+        <p style="color:var(--text-dim); margin-top:8px; font-size:11px;">The pink rail on each residual stage represents the skip (identity) connection that bypasses the nonlinear transformation, providing an alternative gradient path during backpropagation.</p>
+      </div>
+    </div>
+
+    <!-- SUMMARY TAB -->
+    <div class="tab-content" id="tab-summary">
+      <div class="detail-card">
+        <h3>Architecture Summary</h3>
+        <div class="kv-row"><span class="kv-key">Total parameters</span><span class="kv-val blue">~530,000</span></div>
+        <div class="kv-row"><span class="kv-key">Input dimension</span><span class="kv-val">40</span></div>
+        <div class="kv-row"><span class="kv-key">Output dimension</span><span class="kv-val orange">1 (scalar)</span></div>
+        <div class="kv-row"><span class="kv-key">Depth (layers)</span><span class="kv-val">9 (incl. transitions)</span></div>
+        <div class="kv-row"><span class="kv-key">Residual blocks</span><span class="kv-val pink">4 total (2+2)</span></div>
+        <div class="kv-row"><span class="kv-key">Widths used</span><span class="kv-val">512 → 256 → 128</span></div>
+        <div class="kv-row"><span class="kv-key">Activation</span><span class="kv-val green">GELU</span></div>
+        <div class="kv-row"><span class="kv-key">Normalisation</span><span class="kv-val blue">BatchNorm</span></div>
+        <div class="kv-row"><span class="kv-key">Regularisation</span><span class="kv-val orange">Dropout p=0.2</span></div>
+        <div class="kv-row"><span class="kv-key">Task</span><span class="kv-val">Scalar regression</span></div>
+      </div>
+
+      <div class="detail-card">
+        <h3>Parameter Distribution</h3>
+        <div class="param-bar-row">
+          <div class="pb-label"><span>ResBlocks (512)</span><span>~1,051K ≈ 66%</span></div>
+          <div class="pb-track"><div class="pb-fill" style="width:66%"></div></div>
+        </div>
+        <div class="param-bar-row">
+          <div class="pb-label"><span>ResBlocks (256)</span><span>~263K ≈ 17%</span></div>
+          <div class="pb-track"><div class="pb-fill" style="width:17%; background: linear-gradient(90deg, var(--pink), var(--blue))"></div></div>
+        </div>
+        <div class="param-bar-row">
+          <div class="pb-label"><span>Transition layers</span><span>~165K ≈ 10%</span></div>
+          <div class="pb-track"><div class="pb-fill" style="width:10%; background: var(--blue)"></div></div>
+        </div>
+        <div class="param-bar-row">
+          <div class="pb-label"><span>Projection + Head</span><span>~22K ≈ 1%</span></div>
+          <div class="pb-track"><div class="pb-fill" style="width:1%; background: var(--green)"></div></div>
+        </div>
+      </div>
+
+      <div class="detail-card">
+        <h3>Design Rationale</h3>
+        <p>The funnel topology (512→256→128) progressively compresses the representation, forcing the network to distil increasingly abstract features at each stage. Depth provides non-linear expressive capacity; residual connections prevent gradient vanishing.</p>
+        <p>With ~6.1 parameters per training sample, the model sits in the well-regularised regime for this dataset size — deep enough to capture nonlinear interactions between propulsion, loading, and environment, but not so overparameterised that it memorises noise.</p>
+      </div>
+    </div>
+
+    <!-- RESBLOCK ZOOM TAB -->
+    <div class="tab-content" id="tab-resblock">
+      <div class="resblock-zoom">
+        <h3>Residual Block — Internal Detail</h3>
+
+        <div class="rz-row">
+          <div class="rz-box lin">Linear W₁ · h + b₁</div>
+        </div>
+        <div class="rz-row" style="justify-content:center"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box bn">BatchNorm</div>
+        </div>
+        <div class="rz-row" style="justify-content:center"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box act">GELU  σ(·)</div>
+        </div>
+        <div class="rz-row" style="justify-content:center"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box drop">Dropout  p=0.20</div>
+        </div>
+        <div class="rz-row" style="justify-content:center"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box lin">Linear W₂ · (·) + b₂</div>
+        </div>
+        <div class="rz-row" style="justify-content:center"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box bn">BatchNorm</div>
+        </div>
+        <div class="rz-skip-row">
+          <div class="rz-skip-label">h (identity)</div>
+          <div class="rz-skip-line"></div>
+          <div class="rz-skip-label">→ ⊕ add</div>
+        </div>
+        <div class="rz-row" style="justify-content:center; margin-top:6px"><span class="rz-arrow">↓</span></div>
+        <div class="rz-row">
+          <div class="rz-box act">GELU  σ( h + F(h) )</div>
+        </div>
+      </div>
+
+      <div class="detail-card">
+        <h3>Why this internal order?</h3>
+        <p><strong style="color:var(--blue)">Pre-activation BatchNorm</strong> (BN before activation) stabilises the distribution of inputs to each nonlinearity, accelerating convergence and reducing sensitivity to the initial learning rate.</p>
+        <p><strong style="color:var(--orange)">Dropout after first linear</strong> — placed before the second weight matrix — acts as a stochastic mask that regularises the intermediate representation without disrupting the skip addition, which requires the output BN to be stable.</p>
+        <p><strong style="color:var(--pink)">Skip addition last</strong> — adding the identity connection after the second BN (before the outer activation) ensures the gradient flows cleanly through the identity branch, which is the core gradient highway that prevents vanishing gradients in deep stacks.</p>
+      </div>
+    </div>
+
+    <!-- LEGEND -->
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(57,217,138,0.6)"></div>Input / Output</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(224,90,255,0.6)"></div>Residual Block</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(0,166,214,0.5)"></div>Transition / Projection</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,255,255,0.15); border:1px solid rgba(224,90,255,0.6)"></div>Skip connection</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const layerData = {
+  input: {
+    name: "Input Layer",
+    color: "var(--green)",
+    rows: [
+      ["Shape", "B × 40"],
+      ["Features", "40 standardised channels"],
+      ["Modalities", "Propulsion, Navigation, Environment, Motion"],
+      ["Parameters", "none (passthrough)"],
+    ],
+    desc: "The raw input to the network: a batch of B feature vectors, each of dimension 40. All channels have been z-score standardised (zero mean, unit variance) on the training set. This ensures that no single sensor channel dominates the early layers by virtue of its physical units or dynamic range."
+  },
+  proj: {
+    name: "Input Projection  40 → 512",
+    color: "var(--blue)",
+    rows: [
+      ["Type", "Linear + BatchNorm + GELU"],
+      ["In / Out", "40 → 512"],
+      ["Parameters", "21,504"],
+      ["Purpose", "Embed input into latent space"],
+    ],
+    desc: "The projection layer lifts the 40-dimensional input into a 512-dimensional latent space. This expansion step is critical: the residual blocks that follow operate at constant width (512), so the representation must first be placed in a space rich enough to support the nonlinear decomposition required. BatchNorm after the linear map re-centres the projections, and GELU introduces the first nonlinearity."
+  },
+  res512a: {
+    name: "Residual Block 1  (width 512)",
+    color: "var(--pink)",
+    rows: [
+      ["Width", "512"],
+      ["Internal ops", "Linear → BN → GELU → Dropout → Linear → BN"],
+      ["Skip", "Identity  h → h + F(h)"],
+      ["Parameters", "~525,568"],
+      ["Dropout rate", "p = 0.20"],
+    ],
+    desc: "The first residual block learns a correction F(h) on top of the identity h. The skip connection means the block only needs to learn the residual (the difference from identity), which is an easier optimisation target when the correction is small — a property sometimes called residual learning. At width 512, this block has the largest representational capacity in the network."
+  },
+  res512b: {
+    name: "Residual Block 2  (width 512)",
+    color: "var(--pink)",
+    rows: [
+      ["Width", "512"],
+      ["Internal ops", "Linear → BN → GELU → Dropout → Linear → BN"],
+      ["Skip", "Identity  h → h + F(h)"],
+      ["Parameters", "~525,568"],
+      ["Dropout rate", "p = 0.20"],
+    ],
+    desc: "The second 512-wide block allows deeper feature composition within this stage. Two residual blocks at the same width provide sufficient depth to learn multi-factor interactions (e.g., power × displacement × wind) without the skip connections being so numerous that the architecture degenerates into a shallow ensemble."
+  },
+  trans1: {
+    name: "Transition Layer 1  512 → 256",
+    color: "var(--blue)",
+    rows: [
+      ["In / Out", "512 → 256"],
+      ["Ops", "Linear + BatchNorm + GELU + Dropout"],
+      ["Parameters", "131,584"],
+      ["Role", "Width reduction + regularisation"],
+    ],
+    desc: "The transition layer halves the representation width from 512 to 256. This compression is analogous to the pooling layers in convolutional networks: it forces the model to retain only the most informative components of the 512-dimensional representation. Dropout at this bottleneck is a deliberate regularisation choice — the transition is a high-capacity linear map and is the most likely site of overfitting."
+  },
+  res256a: {
+    name: "Residual Block 3  (width 256)",
+    color: "var(--pink)",
+    rows: [
+      ["Width", "256"],
+      ["Internal ops", "Linear → BN → GELU → Dropout → Linear → BN"],
+      ["Skip", "Identity  h → h + F(h)"],
+      ["Parameters", "~131,584"],
+      ["Dropout rate", "p = 0.20"],
+    ],
+    desc: "The third residual block operates on the compressed 256-dimensional representation. At this stage, the representation is already an abstracted summary of the input; the block refines the intermediate features, learning second-order corrections to the ship speed estimate."
+  },
+  res256b: {
+    name: "Residual Block 4  (width 256)",
+    color: "var(--pink)",
+    rows: [
+      ["Width", "256"],
+      ["Internal ops", "Linear → BN → GELU → Dropout → Linear → BN"],
+      ["Skip", "Identity  h → h + F(h)"],
+      ["Parameters", "~131,584"],
+      ["Dropout rate", "p = 0.20"],
+    ],
+    desc: "The fourth and final residual block completes the second stage. The two-block pattern at each width is a deliberate choice: a single block would underfit within the stage, while more than two blocks at the same width shows diminishing returns for tabular data of this scale without a corresponding increase in regularisation."
+  },
+  trans2: {
+    name: "Transition Layer 2  256 → 128",
+    color: "var(--blue)",
+    rows: [
+      ["In / Out", "256 → 128"],
+      ["Ops", "Linear + BatchNorm + GELU + Dropout"],
+      ["Parameters", "33,152"],
+      ["Role", "Final compression before head"],
+    ],
+    desc: "The second transition layer reduces the representation to 128 dimensions — a compact summary that the output head can map to a scalar. The progressive funnel structure (512 → 256 → 128) is a classic inductive bias: it encodes the belief that the complexity of the speed prediction problem can be progressively distilled into an increasingly abstract and low-dimensional representation."
+  },
+  output: {
+    name: "Output Head  128 → 1",
+    color: "var(--orange)",
+    rows: [
+      ["Type", "Linear (no activation)"],
+      ["In / Out", "128 → 1"],
+      ["Parameters", "129"],
+      ["Output", "Standardised speed → inverse-transform → knots"],
+    ],
+    desc: "A single linear layer maps the 128-dimensional latent representation to a scalar. No activation is applied: for regression, a bounded activation (sigmoid, tanh) would artificially constrain the output range, and an unbounded activation (ReLU) would prevent the model from predicting zero or negative residuals. The raw linear output is then inverse-standardised from the target z-score space back to the original knots scale."
+  }
+};
+
+let activeId = null;
+
+function selectLayer(id) {
+  // deselect all
+  document.querySelectorAll('.layer-block').forEach(el => el.classList.remove('active'));
+  // activate clicked
+  const els = document.querySelectorAll(`[data-id="${id}"]`);
+  els.forEach(el => el.classList.add('active'));
+
+  const d = layerData[id];
+  const si = document.getElementById('selectedInfo');
+  const dc = document.getElementById('defaultCard');
+  si.classList.remove('hidden');
+  dc.style.display = 'none';
+  si.style.borderColor = d.color;
+  si.style.background = 'rgba(0,0,0,0.3)';
+
+  document.getElementById('si-name').textContent = d.name;
+  document.getElementById('si-name').style.color = d.color;
+
+  let html = '';
+  d.rows.forEach(([k, v]) => {
+    html += `<div class="kv-row"><span class="kv-key">${k}</span><span class="kv-val">${v}</span></div>`;
+  });
+  html += `<p style="margin-top:10px; font-size:11.5px; line-height:1.7; color:var(--text)">${d.desc}</p>`;
+  document.getElementById('si-body').innerHTML = html;
+
+  // switch to inspect tab if not there
+  switchTab('inspect');
+  activeId = id;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.getElementById(`tab-${tab}`).classList.add('active');
+}
+</script>
+</body>
+</html>
