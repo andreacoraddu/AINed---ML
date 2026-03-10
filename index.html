@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Deliverable 2 — Interactive Schematics</title>
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #07090d;
+    color: #c8dde8;
+    max-width: 700px;
+    margin: 60px auto;
+    padding: 0 24px;
+  }
+  h1 { color: #00A6D6; font-size: 22px; margin-bottom: 6px; }
+  p  { color: #4a6a7e; font-size: 14px; margin-bottom: 40px; }
+  .card {
+    background: #111820;
+    border: 1px solid rgba(0,166,214,0.2);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-bottom: 16px;
+    text-decoration: none;
+    display: block;
+    transition: all 0.2s;
+  }
+  .card:hover {
+    border-color: #00A6D6;
+    background: rgba(0,166,214,0.07);
+    transform: translateY(-2px);
+  }
+  .card-label {
+    font-size: 11px;
+    color: #00A6D6;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    font-family: monospace;
+  }
+  .card-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #e8f4fa;
+    margin-bottom: 6px;
+  }
+  .card-desc {
+    font-size: 13px;
+    color: #4a6a7e;
+    line-height: 1.6;
+  }
+  .footer {
+    margin-top: 48px;
+    font-size: 11px;
+    color: #2a3a4a;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<h1>Maritime AI InnovationLab</h1>
+<p>Deliverable 2 — Interactive Schematics · Track 2 Emission Reduction</p>
+
+<a class="card" href="architecture_diagram.html">
+  <div class="card-label">Section 3 — Model Architecture</div>
+  <div class="card-title">Deep Residual Network Architecture</div>
+  <div class="card-desc">
+    Interactive layer-by-layer diagram of the deep residual network
+    for vessel speed prediction. Click any layer to inspect its role,
+    dimensions, parameter count, and design rationale.
+  </div>
+</a>
+
+<a class="card" href="training_procedure.html">
+  <div class="card-label">Section 4 — Training Procedure</div>
+  <div class="card-title">Training Procedure Schematic</div>
+  <div class="card-desc">
+    Six-tab interactive schematic covering the Huber loss function,
+    AdamW optimiser, cosine LR schedule, regularisation strategy,
+    and mixed-precision AMP execution model.
+  </div>
+</a>
+
+<div class="footer">
+  Ocean AI · TU Delft · Track 2 Consortium<br>
+  Generated alongside Deliverable 2
+</div>
+
+</body>
+</html>
+```
+
+Commit it with message `Add index landing page`.
+
+---
+
+## Step 5 — Enable GitHub Pages
+
+1. Go to your repo's **Settings** tab (top menu)
+2. Scroll down the left sidebar to **"Pages"**
+3. Under **"Build and deployment"**:
+   - **Source:** `Deploy from a branch`
+   - **Branch:** `main` · **folder:** `/ (root)`
+4. Click **"Save"**
+5. Wait about **60 seconds**, then refresh the page
+
+You'll see a green box saying:
+```
+Your site is live at https://yourusername.github.io/deliverable2-schematics/
+```
+
+---
+
+## Step 6 — Test your URLs
+
+Your three pages will be at:
+```
+https://yourusername.github.io/deliverable2-schematics/
+https://yourusername.github.io/deliverable2-schematics/architecture_diagram.html
+https://yourusername.github.io/deliverable2-schematics/training_procedure.html
